@@ -63,7 +63,10 @@ void main(){
  #endif
  vec2 st=(sampleUV-.5)*vec2(atlas.x/atlas.y,1.);
  vec2 p=st*(4.3*extent)+vec2(7.13,4.51);
- float t=clock*.075;
+ float t=clock*.255;
+ // Local counter-currents carry different bands; there is no animated camera.
+ vec2 bends=vec2(.88*p.y+.26*p.x,1.06*p.x-.32*p.y);
+ p+=.182*(sin(bends+vec2(t*.86,-t*.72))-sin(bends));
  vec2 drift=vec2(sin(t*.71),cos(t*.53))*.33;
  vec2 q=vec2(fb(p+drift*.65),fb(p+vec2(7.9,1.22)-drift*.53));
  vec2 phase=vec2(q.x-q.y,q.x+q.y-1.)*.7071;
@@ -110,7 +113,8 @@ void main(){
  float grain=noise(swirl*29.);
  vec3 gold=mix(vec3(.61,.346,.10),vec3(1.,.88,.54),.46+.52*ridge);
  gold+=vec3(.31,.27,.13)*pow(k,65.);
- gold*=.84+.29*grain;
+ float travelling=pow(.5+.5*sin(t*1.54+f*10.0+r.y*8.2),5.);
+ gold*=.84+.29*grain+travelling*.13;
  stone*=1.-activeA*line(edgeA+.099,.031,aaA)*.24;
  stone=mix(stone,gold,foil*.96);
  float recession=mix(.64,.32,smoothstep(.24,.73,q.x*.52+r.y*.48));

@@ -15,7 +15,7 @@
 .site-nav{visibility:hidden;display:flex;gap:clamp(.65rem,2.1vw,1.3rem);align-items:center;justify-content:flex-end;padding:0 .9rem;border-radius:30px;border:1px solid #fff6e7a0;background:#fcf3e1e8;color:#34332f;font-size:.83rem;pointer-events:auto;white-space:nowrap}
 .site-nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}.site-nav a:hover{text-decoration:underline;text-underline-offset:.28em}
 .open .site-nav{visibility:visible}.open .wordmark{border:1px solid #fff6e7a0;border-radius:30px;background:#fcf3e1e8;padding:.6rem .8rem;text-shadow:none}
-.world-foot{z-index:3;position:absolute;bottom:max(.85rem,env(safe-area-inset-bottom));left:var(--pad);right:var(--pad);display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.world-foot{gap:.55rem;z-index:3;position:absolute;bottom:max(.85rem,env(safe-area-inset-bottom));left:var(--pad);right:var(--pad);display:flex;align-items:center;justify-content:space-between;pointer-events:none}
 .icon-button{min-width:44px;min-height:44px;display:grid;place-items:center;border:1px solid #fff6e7a0;border-radius:50%;padding:0;color:#34332f;background:#fcf3e1e9;pointer-events:auto;cursor:pointer}.icon-button:hover{background:#fff9f0}
 .credit{position:relative;margin-left:auto;pointer-events:auto}.credit summary{list-style:none}.credit summary::-webkit-details-marker{display:none}.credit p{position:absolute;bottom:calc(100% + .5rem);right:0;width:max-content;max-width:72vw;padding:.75rem .9rem;border:1px solid #fff6e7a0;background:#fcf3e1f5;color:#34332f;font-size:.83rem;line-height:1.75;border-radius:.35rem}.credit a{text-decoration-thickness:1px;text-underline-offset:.24em}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -149,6 +149,7 @@
 .veil > .veil-fallback::before,.veil > .veil-fallback::after{content:"";position:absolute}
 .veil > .veil-fallback::after{inset:0;pointer-events:none}
 .experience:not(.open) .world-foot{visibility:hidden}
+#motion-toggle[hidden],#motion-toggle svg[hidden],#reset[hidden]{display:none!important}
 .pane-wordmark{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);font-size:clamp(1.35rem,3vw,2.4rem);letter-spacing:.23em;font-weight:700;color:#e5eddb;pointer-events:none}
 .experience[data-optics="ready"] .pane-wordmark{visibility:hidden}
 .site-nav{margin-left:auto}
@@ -163,6 +164,10 @@
     <h1 id="world-title" class="sr-only" tabindex="-1">翡翠鎏金</h1>
     <footer class="world-foot">
       <button id="reset" class="icon-button" type="button" aria-label="复原画面" title="复原画面" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 1 1 .8 6M4 4v6h6"/></svg></button>
+      <button id="motion-toggle" class="icon-button" type="button" aria-label="暂停流动" title="暂停流动" hidden>
+        <svg data-pause aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 5v14m6-14v14"/></svg>
+        <svg data-play aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" hidden><path d="m9 5 11 7-11 7z"/></svg>
+      </button>
       <details class="credit"><summary class="icon-button" aria-label="作品来源" title="作品来源"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 11v5m0-8v.2"/></svg></summary><p>翡翠与玻璃光学参考 <a href="https://shader02.hkz404.com/" target="_blank" rel="noopener noreferrer">Hankz 的 Shader 解析</a>；夹丝磨砂视觉原作 <a href="https://x.com/neilsonks/status/2118757539957633115" target="_blank" rel="noopener noreferrer">neilson</a>。</p></details>
     </footer>
   </section>
@@ -182,6 +187,16 @@ const world=document.querySelector('#world'),veil=document.querySelector('#veil'
 const nav=document.querySelector('#site-nav'),canvas=document.querySelector('#optics');
 const reset=document.querySelector('#reset'),fx=document.querySelector('#fracture');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const motionToggle=document.querySelector('#motion-toggle');
+let motionOverride=null;
+const motion={get matches(){return motionOverride===null?reduce.matches:!motionOverride;}};
+function updateMotion(){
+  const name=motion.matches?'播放流动':'暂停流动';
+  motionToggle.title=name;motionToggle.setAttribute('aria-label',name);
+  motionToggle.querySelector('[data-pause]').toggleAttribute('hidden',motion.matches);
+  motionToggle.querySelector('[data-play]').toggleAttribute('hidden',!motion.matches);
+  optics?.redraw();
+}
 let optics,loadOptics,opened=false,look=0,lookY=0,zoom=0,held=null,paneGrain;
 function tuneView(x=look,y=lookY,z=zoom){
   look=limit(x,-1,1);lookY=limit(y,-1,1);zoom=limit(z,-1,1);
@@ -195,16 +210,16 @@ function primeGlass(){
   const get=(name)=>{const m=styles.getPropertyValue(name).trim().match(/^url\(["']?(.*?)["']?\)$/);if(!m)return null;const im=new Image();im.decoding='async';im.src=m[1];return im;};
   paneGrain=get('--glass-grain');
   if(loadOptics)return;
-  loadOptics=import('/dawn/wired-glass.js?v=10').then(({mountWiredGlass})=>
-    mountWiredGlass(canvas,()=>[look,lookY,zoom],reduce,()=>true)
+  loadOptics=import('/dawn/wired-glass.js?v=11').then(({mountWiredGlass})=>
+    mountWiredGlass(canvas,()=>[look,lookY,zoom],motion,()=>true)
   ).then(result=>{
     if(!result)return;
     optics=result;
-    if(opened){optics.reveal();reset.hidden=false;}
+    if(opened){optics.reveal();reset.hidden=false;motionToggle.hidden=false;updateMotion();}
     page.dataset.optics='ready';
   }).catch(error=>console.warn('Wired glass fallback:',error));
 }
-canvas.addEventListener('webglcontextlost',()=>{delete page.dataset.optics;reset.hidden=true;});
+canvas.addEventListener('webglcontextlost',()=>{delete page.dataset.optics;reset.hidden=true;motionToggle.hidden=true;});
 if('requestIdleCallback' in window)requestIdleCallback(primeGlass,{timeout:750});
 else setTimeout(primeGlass,180);
 const limit=(v,l,h)=>Math.min(h,Math.max(l,v));
@@ -412,7 +427,7 @@ function show(e){
   }catch{fx.hidden=true;}
   optics?.reveal();
   veil.inert=true;world.inert=false;nav.inert=false;
-  if(optics)reset.hidden=false;else primeGlass();
+  if(optics){reset.hidden=false;motionToggle.hidden=false;updateMotion();}else primeGlass();
   page.classList.add('open');
   setTimeout(()=>{veil.hidden=true;},reduce.matches?0:205);
   document.querySelector('#world-title').focus({preventScroll:true});
@@ -470,6 +485,8 @@ for(const name of ['pointerup','pointercancel','lostpointercapture'])page.addEve
 veil.addEventListener('dblclick',e=>{if(!e.target.closest('a,button'))show(e);});
 veil.addEventListener('contextmenu',e=>{if(!e.target.closest('a,button'))e.preventDefault();});
 reset.addEventListener('click',()=>tuneView(0,0,0));
+motionToggle.addEventListener('click',()=>{motionOverride=motion.matches;updateMotion();});
+reduce.addEventListener('change',updateMotion);
 </script>
 </body>
 </html>

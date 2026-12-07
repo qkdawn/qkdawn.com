@@ -1,7 +1,7 @@
 // An independent implementation informed by Hankz's wired-glass lesson:
 // https://shader02.hkz404.com/lessons/wired-frosted-glass/
 // Visual reference: neilson, https://x.com/neilsonks/status/2118757539957633115
-import {jadeFragment} from './jade-field.js?v=4';
+import {jadeFragment} from './jade-field.js?v=5';
 const vertex=`#version 300 es
 out vec2 v;
 void main(){
@@ -177,7 +177,7 @@ export async function mountWiredGlass(canvas,readLook,reduce,isClosed){
  let next=0,ambient=0,last=performance.now();
  const eye=[0,0,2.44];
  let moving=false,cleared=false,detail=null,detailSoon=0;
- const epoch=performance.now();
+ let phaseMs=0,clockAt=performance.now(),wasPlaying=!reduce.matches;
  function draw(){
   if(controller.dead||gl.isContextLost()||document.hidden)return false;
   const w=canvas.parentElement.clientWidth,h=canvas.parentElement.clientHeight;
@@ -185,7 +185,10 @@ export async function mountWiredGlass(canvas,readLook,reduce,isClosed){
   const quality=Math.min(1,.78+Math.max(0,innerWidth-650)/3900,Math.sqrt(765000/(w*h)));
   const width=Math.max(1,Math.round(w*quality)),height=Math.max(1,Math.round(h*quality));
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-  const now=performance.now(),phase=reduce.matches?0:(now-epoch)/1000;
+  const now=performance.now(),playing=!reduce.matches;
+  if(playing&&wasPlaying)phaseMs+=Math.min(240,Math.max(0,now-clockAt));
+  clockAt=now;wasPlaying=playing;
+  const phase=phaseMs/1000;
   const extent=1.84+Math.max(0,w/h-2.17)*.57;
   gl.viewport(0,0,width,height);
   const cover=Math.max(1.36*w/dims[0],1.08*h/dims[1]);
@@ -216,6 +219,7 @@ export async function mountWiredGlass(canvas,readLook,reduce,isClosed){
    canvas.dataset.render='optics';
   }
   canvas.dataset.jadeFrame=last.toFixed(0);
+  canvas.dataset.jadeClock=phase.toFixed(3);
   canvas.dataset.layer=cleared?'jade':'glass';
   canvas.dataset.camera=eye.map(x=>x.toFixed(3)).join(',');
   return true;
@@ -226,7 +230,7 @@ export async function mountWiredGlass(canvas,readLook,reduce,isClosed){
  }
  function pulse(){
   if(controller.dead||!isClosed())return;
-  if(!reduce.matches&&!document.hidden&&performance.now()-last>84)redraw();
+  if(!reduce.matches&&!document.hidden&&performance.now()-last>(detail?64:105))redraw();
   ambient=setTimeout(pulse,detail?82:137);
  }
  const resize=new ResizeObserver(redraw);
