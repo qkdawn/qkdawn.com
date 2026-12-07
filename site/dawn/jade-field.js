@@ -6,7 +6,7 @@ precision highp float;
 in vec2 v;
 out vec4 color;
 uniform vec2 atlas;
-uniform float clock;
+uniform float clock,extent;
 const mat2 turn=mat2(.8,.6,-.6,.8);
 
 float hash(vec2 p) {
@@ -34,7 +34,7 @@ float line(float d,float w,float aa){
 }
 void main(){
  vec2 st=(vec2(v.x,1.-v.y)-.5)*vec2(atlas.x/atlas.y,1.);
- vec2 p=st*4.3+vec2(7.13,4.51);
+ vec2 p=st*(4.3*extent)+vec2(7.13,4.51);
  float t=clock*.075;
  vec2 drift=vec2(sin(t*.71),cos(t*.53))*.33;
  vec2 q=vec2(fb(p+drift*.65),fb(p+vec2(7.9,1.22)-drift*.53));

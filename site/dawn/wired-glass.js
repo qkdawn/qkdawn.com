@@ -1,7 +1,7 @@
 // An independent implementation informed by Hankz's wired-glass lesson:
 // https://shader02.hkz404.com/lessons/wired-frosted-glass/
 // Visual reference: neilson, https://x.com/neilsonks/status/2118757539957633115
-import {jadeFragment} from './jade-field.js?v=1';
+import {jadeFragment} from './jade-field.js?v=3';
 const vertex=`#version 300 es
 out vec2 v;
 void main(){
@@ -13,10 +13,10 @@ const fragment=`#version 300 es
 precision highp float;
 in vec2 v;
 out vec4 outColor;
-uniform sampler2D scene,emboss;
+uniform sampler2D scene,emboss,ink;
 uniform vec2 viewport,fit,texel;
 uniform vec3 eye;
-uniform float phase;
+uniform float phase,cleared,extent;
 vec3 coneColor(vec2 uv,vec2 c,float lod){
  return vec3(textureLod(scene,uv+c,lod).r,textureLod(scene,uv,lod).g,textureLod(scene,uv-c,lod).b);
 }
@@ -36,7 +36,7 @@ void main(){
  vec3 front=normalize(-eye);
  vec3 right=normalize(cross(front,vec3(0.,1.,0.)));
  vec3 up=cross(right,front);
- vec2 screen=vec2((v.x-.5)*ar,.5-v.y);
+ vec2 screen=vec2((v.x-.5)*min(ar,3.4),.5-v.y);
  vec3 ray=normalize(front+(right*screen.x+up*screen.y)*.94);
  vec3 pane=eye-ray*(eye.z/ray.z);
  vec2 glass=pane.xy*vec2(1.,-1.);
@@ -51,9 +51,16 @@ void main(){
  vec2 planeUV=glass/(vec2(ar,1.)*apparentHeight);
  vec2 behind=ray.xy*vec2(1.,-1.)/(-ray.z*vec2(ar,1.)*apparentHeight);
  vec2 composition=vec2(mix(.624,.506,smoothstep(.58,1.36,ar)),.50);
- vec2 sceneUV=composition+(planeUV+behind*.26)*fit;
+ // The procedural field extends beyond the view, even at maximum tilt and zoom out.
+ vec2 centre=vec2(.5);
+ vec2 sceneUV=centre+(composition-centre+(planeUV+behind*.26)*fit)/extent;
  float dist=textureLod(scene,sceneUV,2.).a;
- sceneUV=composition+(planeUV+behind*(.14+.49*dist))*fit;
+ sceneUV=centre+(composition-centre+(planeUV+behind*(.14+.49*dist))*fit)/extent;
+ if(cleared>.5){
+  vec3 jade=texture(scene,sceneUV).rgb;
+  outColor=vec4(jade,1.);
+  return;
+ }
  vec2 bending=slope*texel*(1.55+7.8*dist);
  vec2 uv=sceneUV+bending;
  float lod=.10+2.06*dist;
@@ -86,6 +93,11 @@ void main(){
  bg+=mix(vec3(.13,.20,.30),vec3(.86,.80,.69),lightPatch)*(.059*dist+.026);
  bg*=mix(.84,1.,1.-smoothstep(.28,1.04,length(screen)));
  bg=1.-(1.-clamp(bg,0.,1.))*exp(-max(bg-1.,0.)*.25);
+ // The wordmark is printed in the pane plane, so the shard snapshot carries it.
+ vec2 stamp=glassPixels+viewport*.5-vec2(max(29.,viewport.x*.085),max(32.,viewport.y*.082));
+ vec2 inkUV=stamp/vec2(105.,22.);
+ float printed=texture(ink,inkUV).a;
+ bg=mix(bg,vec3(.90,.935,.86),printed*.91);
  outColor=vec4(bg,1.);
 }`;
 function shader(gl,kind,src){
@@ -97,7 +109,7 @@ function img(url){
  return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=url;});
 }
 export async function mountWiredGlass(canvas,readLook,reduce,isClosed){
- const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,powerPreference:'low-power'});
+ const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,powerPreference:'low-power',preserveDrawingBuffer:true});
  if(!gl)return null;
  const controller={dead:false};
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();controller.dead=true;canvas.hidden=true;},{once:true});
@@ -113,11 +125,11 @@ export async function mountWiredGlass(canvas,readLook,reduce,isClosed){
  const program=make(fragment),jade=make(jadeFragment);
  gl.useProgram(program);
  const uniforms={};
- for(const n of ['scene','emboss','viewport','fit','texel','eye','phase'])uniforms[n]=gl.getUniformLocation(program,n);
+ for(const n of ['scene','emboss','ink','viewport','fit','texel','eye','phase','cleared','extent'])uniforms[n]=gl.getUniformLocation(program,n);
  // Draw the procedural scene at bounded resolution, then build its mip
  // pyramid in the same texture used for depth-dependent glass scattering.
- const dims=innerWidth<600?[448,336]:[688,432];
- const atlas=gl.createTexture(),normal=gl.createTexture(),fbo=gl.createFramebuffer();
+ const dims=innerWidth<600?[512,384]:[800,502];
+ const atlas=gl.createTexture(),normal=gl.createTexture(),lettering=gl.createTexture(),fbo=gl.createFramebuffer();
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,atlas);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,dims[0],dims[1],0,gl.RGBA,gl.UNSIGNED_BYTE,null);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
@@ -135,15 +147,26 @@ export async function mountWiredGlass(canvas,readLook,reduce,isClosed){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
  gl.generateMipmap(gl.TEXTURE_2D);
  gl.uniform1i(uniforms.emboss,1);
+ const type=document.createElement('canvas');type.width=420;type.height=88;
+ const brush=type.getContext('2d');
+ brush.font='700 51px Arial, sans-serif';brush.textBaseline='middle';brush.fillStyle='#ffffff';
+ let pen=19;
+ for(const glyph of 'QKDAWN'){brush.fillText(glyph,pen,46);pen+=brush.measureText(glyph).width+12;}
+ gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,lettering);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,type);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
+ gl.uniform1i(uniforms.ink,2);
  gl.uniform2f(uniforms.texel,1/dims[0],1/dims[1]);
- const jadeSize=gl.getUniformLocation(jade,'atlas'),jadeTime=gl.getUniformLocation(jade,'clock');
- let fieldStamp=-Infinity;
- function updateField(now,phase){
-  if(now-fieldStamp<86||(reduce.matches&&fieldStamp!==-Infinity))return;
-  fieldStamp=now;
+ const jadeSize=gl.getUniformLocation(jade,'atlas'),jadeTime=gl.getUniformLocation(jade,'clock'),jadeExtent=gl.getUniformLocation(jade,'extent');
+ let fieldStamp=-Infinity,lastExtent=0;
+ function updateField(now,phase,extent){
+  if(extent===lastExtent&&(now-fieldStamp<136||(reduce.matches&&fieldStamp!==-Infinity)))return;
+  fieldStamp=now;lastExtent=extent;
   gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
   gl.viewport(0,0,...dims);
-  gl.useProgram(jade);gl.uniform2f(jadeSize,...dims);gl.uniform1f(jadeTime,phase);
+  gl.useProgram(jade);gl.uniform2f(jadeSize,...dims);gl.uniform1f(jadeTime,phase);gl.uniform1f(jadeExtent,extent);
   gl.drawArrays(gl.TRIANGLES,0,3);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,atlas);
@@ -152,17 +175,19 @@ export async function mountWiredGlass(canvas,readLook,reduce,isClosed){
  }
  let next=0,ambient=0,last=performance.now();
  const eye=[0,0,2.44];
- let moving=false;
+ let moving=false,cleared=false;
  const epoch=performance.now();
  function draw(){
   if(controller.dead||gl.isContextLost()||document.hidden)return false;
   const w=canvas.parentElement.clientWidth,h=canvas.parentElement.clientHeight;
   if(!w||!h)return false;
-  const quality=Math.min(1,.78+Math.max(0,innerWidth-650)/3900,Math.sqrt(1000000/(w*h)));
+  const quality=Math.min(1,.78+Math.max(0,innerWidth-650)/3900,Math.sqrt(765000/(w*h)));
   const width=Math.max(1,Math.round(w*quality)),height=Math.max(1,Math.round(h*quality));
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
   const now=performance.now(),phase=reduce.matches?0:(now-epoch)/1000;
-  updateField(now,phase);
+  const extent=1.84+Math.max(0,w/h-2.17)*.57;
+  updateField(now,phase,extent);
+  gl.uniform1f(uniforms.extent,extent);
   gl.viewport(0,0,width,height);
   const cover=Math.max(1.36*w/dims[0],1.08*h/dims[1]);
   gl.uniform2f(uniforms.viewport,w,h);
@@ -173,32 +198,34 @@ export async function mountWiredGlass(canvas,readLook,reduce,isClosed){
   moving=false;
   for(let i=0;i<3;i++){eye[i]+=(dest[i]-eye[i])*ease;if(Math.abs(eye[i]-dest[i])>.002)moving=true;}
   gl.uniform3fv(uniforms.eye,eye);
-  last=now;gl.uniform1f(uniforms.phase,phase);
+  last=now;gl.uniform1f(uniforms.phase,phase);gl.uniform1f(uniforms.cleared,cleared?1:0);
   canvas.dataset.jadeFrame=fieldStamp.toFixed(0);
+  canvas.dataset.layer=cleared?'jade':'glass';
   canvas.dataset.camera=eye.map(x=>x.toFixed(3)).join(',');
   gl.drawArrays(gl.TRIANGLES,0,3);
   return true;
  }
  function redraw(){
   if(next||controller.dead||!isClosed())return;
-  next=requestAnimationFrame(()=>{next=0;if(draw()&&moving)redraw();});
+  next=requestAnimationFrame(now=>{next=0;if(now-last<37){redraw();return;}if(draw()&&moving)redraw();});
  }
  function pulse(){
   if(controller.dead||!isClosed())return;
   if(!reduce.matches&&!document.hidden&&performance.now()-last>84)redraw();
-  ambient=setTimeout(pulse,105);
+  ambient=setTimeout(pulse,137);
  }
  const resize=new ResizeObserver(redraw);
  Object.assign(controller,{
   redraw,
+  reveal(){cleared=true;draw();},
   snapshot(ctx,w,h){
-   if(!draw())return false;
+   if(controller.dead||gl.isContextLost()||canvas.hidden)return false;
    ctx.drawImage(canvas,0,0,w,h);
    return true;
   },
   dispose(){
    cancelAnimationFrame(next);clearTimeout(ambient);resize.disconnect();
-   [atlas,normal].forEach(x=>gl.deleteTexture(x));gl.deleteFramebuffer(fbo);gl.deleteProgram(jade);gl.deleteProgram(program);controller.dead=true;
+   [atlas,normal,lettering].forEach(x=>gl.deleteTexture(x));gl.deleteFramebuffer(fbo);gl.deleteProgram(jade);gl.deleteProgram(program);controller.dead=true;
   }
  });
  if(!draw()){controller.dispose();return null;}
