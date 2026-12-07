@@ -9,7 +9,7 @@
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;width:100%;overflow:hidden}p,h1{margin:0}button,summary,a{font:inherit;color:inherit}button{cursor:pointer}a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #384f60;outline-offset:4px}[hidden]{display:none!important}
 .experience,.world,.painting,.proxy,.veil,.veil-fallback,.veil-shade,.world-shade,.veil-ui{position:absolute;inset:0;width:100%;height:100%}
 .experience{height:100vh;height:100dvh;isolation:isolate;overflow:hidden;background:#102e2b}
-.world{background:#102e2b;isolation:isolate;touch-action:none}
+.world{background:#102e2b;isolation:isolate}
 .mast{z-index:4;position:absolute;top:max(1.35rem,env(safe-area-inset-top));left:var(--pad);right:var(--pad);display:flex;align-items:center;justify-content:space-between;gap:.65rem;pointer-events:none}
 .wordmark{font-size:.85rem;letter-spacing:.24em;font-weight:730;white-space:nowrap;color:#373b34;text-shadow:0 1px 7px #fff5d4a0}
 .site-nav{visibility:hidden;display:flex;gap:clamp(.65rem,2.1vw,1.3rem);align-items:center;justify-content:flex-end;padding:0 .9rem;border-radius:30px;border:1px solid #fff6e7a0;background:#fcf3e1e8;color:#34332f;font-size:.83rem;pointer-events:auto;white-space:nowrap}
@@ -151,7 +151,7 @@
 .veil > .veil-fallback::before,.veil > .veil-fallback::after{content:"";position:absolute}
 .veil > .veil-fallback::after{inset:0;pointer-events:none}
 .experience:not(.open) .world-foot{visibility:hidden}
-#motion-toggle[hidden],#motion-toggle svg[hidden],#reset[hidden]{display:none!important}
+#motion-toggle[hidden],#motion-toggle svg[hidden]{display:none!important}
 .pane-wordmark{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);font-size:clamp(1.65rem,3.8vw,2.8rem);letter-spacing:.23em;font-weight:700;color:#d2c8ad;-webkit-text-stroke:.4px #29443c;pointer-events:none}
 .experience[data-optics="ready"] .pane-wordmark{visibility:hidden}
 .site-nav{margin-left:auto}
@@ -161,14 +161,14 @@
 </head>
 <body>
 <main id="experience" class="experience">
-  <section id="world" class="world" tabindex="0" aria-label="翡翠鎏金流体画，可移动视角" inert>
+  <section id="world" class="world" aria-label="翡翠鎏金流体画" inert>
     <canvas class="veil-optics" id="optics" aria-hidden="true" hidden></canvas>
     <svg class="pane-vector" id="pane-vector" viewBox="0 0 420 88" aria-hidden="true" hidden>
       <text x="210" y="46" dominant-baseline="central" text-anchor="middle" font-family="Arial, sans-serif" font-size="51" font-weight="700" letter-spacing="12" fill="#d2c8ad" stroke="#29443c" stroke-width="2.1" stroke-linejoin="round" paint-order="stroke fill">QKDAWN</text>
     </svg>
     <h1 id="world-title" class="sr-only" tabindex="-1">翡翠鎏金</h1>
     <footer class="world-foot">
-      <button id="reset" class="icon-button" type="button" aria-label="复原画面" title="复原画面" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 1 1 .8 6M4 4v6h6"/></svg></button>
+
       <button id="motion-toggle" class="icon-button" type="button" aria-label="暂停流动" title="暂停流动" hidden>
         <svg data-pause aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 5v14m6-14v14"/></svg>
         <svg data-play aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" hidden><path d="m9 5 11 7-11 7z"/></svg>
@@ -190,7 +190,7 @@
 const page=document.querySelector('#experience');
 const world=document.querySelector('#world'),veil=document.querySelector('#veil');
 const nav=document.querySelector('#site-nav'),canvas=document.querySelector('#optics'),paneVector=document.querySelector('#pane-vector');
-const reset=document.querySelector('#reset'),fx=document.querySelector('#fracture');
+const fx=document.querySelector('#fracture');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const motionToggle=document.querySelector('#motion-toggle');
 let motionOverride=null;
@@ -204,6 +204,7 @@ function updateMotion(){
 }
 let optics,loadOptics,opened=false,look=0,lookY=0,zoom=0,held=null,paneGrain;
 function tuneView(x=look,y=lookY,z=zoom){
+  if(opened)return;
   look=limit(x,-1,1);lookY=limit(y,-1,1);zoom=limit(z,-1,1);
   veil.style.setProperty('--look-x',(-look*5).toFixed(2)+'%');
   veil.style.setProperty('--look-y',(lookY*3).toFixed(2)+'%');
@@ -215,16 +216,16 @@ function primeGlass(){
   const get=(name)=>{const m=styles.getPropertyValue(name).trim().match(/^url\(["']?(.*?)["']?\)$/);if(!m)return null;const im=new Image();im.decoding='async';im.src=m[1];return im;};
   paneGrain=get('--glass-grain');
   if(loadOptics)return;
-  loadOptics=import('/dawn/wired-glass.js?v=17').then(({mountWiredGlass})=>
+  loadOptics=import('/dawn/wired-glass.js?v=18').then(({mountWiredGlass})=>
     mountWiredGlass(canvas,paneVector,()=>[look,lookY,zoom],motion,()=>true)
   ).then(result=>{
     if(!result)return;
     optics=result;
-    if(opened){optics.reveal();reset.hidden=false;motionToggle.hidden=false;updateMotion();}
+    if(opened){optics.reveal();motionToggle.hidden=false;updateMotion();}
     page.dataset.optics='ready';
   }).catch(error=>console.warn('Wired glass fallback:',error));
 }
-canvas.addEventListener('webglcontextlost',()=>{delete page.dataset.optics;reset.hidden=true;motionToggle.hidden=true;});
+canvas.addEventListener('webglcontextlost',()=>{delete page.dataset.optics;motionToggle.hidden=true;});
 if('requestIdleCallback' in window)requestIdleCallback(primeGlass,{timeout:750});
 else setTimeout(primeGlass,180);
 const limit=(v,l,h)=>Math.min(h,Math.max(l,v));
@@ -470,7 +471,7 @@ function show(e){
   }catch{fx.hidden=true;}
   optics?.reveal();
   veil.inert=true;world.inert=false;nav.inert=false;
-  if(optics){reset.hidden=false;motionToggle.hidden=false;updateMotion();}else primeGlass();
+  if(optics){motionToggle.hidden=false;updateMotion();}else primeGlass();
   page.classList.add('open');
   setTimeout(()=>{veil.hidden=true;},reduce.matches?0:205);
   document.querySelector('#world-title').focus({preventScroll:true});
@@ -482,18 +483,18 @@ const touches=new Map();
 let pinch=null;
 function fingers(){const [a,b]=touches.values();return Math.hypot(a[0]-b[0],a[1]-b[1]);}
 page.addEventListener('wheel',e=>{
-  if(e.ctrlKey||e.metaKey||e.target.closest('nav,details'))return;
+  if(opened||e.ctrlKey||e.metaKey||e.target.closest('nav,details'))return;
   e.preventDefault();tuneView(look,lookY,zoom-limit(e.deltaY*(e.deltaMode===1?.055:.004),-.24,.24));
 },{passive:false});
 page.addEventListener('keydown',e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey||e.target.closest('nav,details'))return;
+  if(opened||e.altKey||e.ctrlKey||e.metaKey||e.target.closest('nav,details'))return;
   const move={ArrowLeft:[.15,0,0],ArrowRight:[-.15,0,0],ArrowUp:[0,-.15,0],ArrowDown:[0,.15,0],'+':[0,0,.19],'=':[0,0,.19],'-':[0,0,-.19]};
   if(move[e.key]){e.preventDefault();const [dx,dy,dz]=move[e.key];tuneView(look+dx,lookY+dy,zoom+dz);}
 });
 function clearHold(){if(!held)return;clearTimeout(held.timer);held=null;veil.removeAttribute('data-dragging');}
 page.addEventListener('pointerdown',e=>{
-  if(e.button!==0||e.target.closest('a,button,summary,details'))return;
-  const plane=opened?world:veil;
+  if(opened||e.button!==0||e.target.closest('a,button,summary,details'))return;
+  const plane=veil;
   if(e.pointerType==='touch'){
     touches.set(e.pointerId,[e.clientX,e.clientY]);
     if(touches.size===2){clearHold();pinch={initial:fingers(),zoom};try{plane.setPointerCapture(e.pointerId);}catch{}return;}
@@ -506,7 +507,7 @@ page.addEventListener('pointerdown',e=>{
   if(!opened&&e.pointerType==='pen'&&e.pressure>.75){show({detail:1,clientX:e.clientX,clientY:e.clientY});}
 });
 page.addEventListener('pointermove',e=>{
-  if(e.target.closest('a,button,summary,details'))return;
+  if(opened||e.target.closest('a,button,summary,details'))return;
   if(touches.has(e.pointerId))touches.set(e.pointerId,[e.clientX,e.clientY]);
   if(pinch&&touches.size>=2){tuneView(look,lookY,pinch.zoom+Math.log(fingers()/Math.max(1,pinch.initial))*1.45);return;}
   if(held?.id===e.pointerId){
@@ -527,7 +528,6 @@ for(const name of ['pointerup','pointercancel','lostpointercapture'])page.addEve
 });
 veil.addEventListener('dblclick',e=>{if(!e.target.closest('a,button'))show(e);});
 veil.addEventListener('contextmenu',e=>{if(!e.target.closest('a,button'))e.preventDefault();});
-reset.addEventListener('click',()=>tuneView(0,0,0));
 motionToggle.addEventListener('click',()=>{motionOverride=motion.matches;updateMotion();});
 reduce.addEventListener('change',updateMotion);
 </script>

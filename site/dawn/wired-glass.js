@@ -193,7 +193,7 @@ export async function mountWiredGlass(canvas,mark,readLook,reduce,isClosed){
  }
  let next=0,last=performance.now();
  const eye=[0,0,2.44];
- let moving=false,cleared=false,detail=null,detailSoon=0,gpuFence=null;
+ let moving=false,cleared=false,detail=null,detailSoon=0,gpuFence=null,fixedEye=null;
  const depthFrames=[gl.createTexture(),gl.createTexture()];
  let detailPair={head:0,low:0,high:0,paired:false,w:0,h:0,view:null};
  let phaseMs=0,clockAt=performance.now(),wasPlaying=!reduce.matches;
@@ -297,7 +297,7 @@ export async function mountWiredGlass(canvas,mark,readLook,reduce,isClosed){
   const fit=[w/(dims[0]*cover),h/(dims[1]*cover)];
   const ease=reduce.matches?1:1-Math.exp(-Math.max(12,Math.min(68,now-last))*.013);
   const [x,y,z]=readLook();
-  const dest=[x*.57,y*.41,2.44-z*.60];
+  const dest=fixedEye??[x*.57,y*.41,2.44-z*.60];
   moving=false;
   for(let i=0;i<3;i++){eye[i]+=(dest[i]-eye[i])*ease;if(Math.abs(eye[i]-dest[i])>.002)moving=true;}
   last=now;
@@ -338,7 +338,7 @@ export async function mountWiredGlass(canvas,mark,readLook,reduce,isClosed){
   redraw,
   reveal(){
    if(cleared)return;
-   cleared=true;mark.setAttribute('hidden','');if(!draw())redraw();
+   fixedEye=eye.slice();cleared=true;mark.setAttribute('hidden','');if(!draw())redraw();
    // Render the uncovered artwork directly at output resolution, after shatter.
    detailSoon=setTimeout(()=>{
     if(controller.dead||gl.isContextLost())return;
