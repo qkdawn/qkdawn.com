@@ -148,7 +148,7 @@
 .veil > .veil-optics{width:100%;height:100%;pointer-events:none}
 .veil > .veil-fallback::before{inset:-4% -18%;background:var(--glass-scene) 62% 50%/cover no-repeat;transform:translate3d(var(--look-x),var(--look-y),0) scale(var(--look-z));transition:transform 130ms ease-out;will-change:transform}
 .veil[data-dragging] > .veil-fallback::before{transition:none}
-.veil > .veil-fallback::after{background:var(--glass-grain) 0 0/101px 101px repeat;opacity:.57}
+.veil > .veil-fallback::after{background:var(--glass-grain) 0 0/146px 146px repeat;opacity:.27}
 .veil > .veil-shade{background:linear-gradient(119deg,#fff1e444,transparent 39%,#26395424);box-shadow:inset 0 0 0 1px #fff8f455}
 .veil > .veil-shade::after{content:"";position:absolute;inset:-8% 44% 45% -13%;background:radial-gradient(ellipse at 38% 36%,#fff7eb57,transparent 72%);opacity:.22;animation:glass-breath 10s ease-in-out infinite}
 @keyframes glass-breath{0%,100%{opacity:.17;transform:translateX(-1%)}50%{opacity:.34;transform:translateX(5%)}}
@@ -207,7 +207,7 @@ function primeGlass(){
   const styles=getComputedStyle(veil);
   const get=(name)=>{const m=styles.getPropertyValue(name).trim().match(/^url\(["']?(.*?)["']?\)$/);if(!m)return null;const im=new Image();im.decoding='async';im.src=m[1];return im;};
   paneGrain=get('--glass-grain');
-  if(!opened)import('/dawn/wired-glass.js?v=4').then(({mountWiredGlass})=>
+  if(!opened)import('/dawn/wired-glass.js?v=5').then(({mountWiredGlass})=>
     mountWiredGlass(document.querySelector('#optics'),()=>[look,lookY,zoom],reduce,()=>!opened)
   ).then(result=>{if(opened)result?.dispose();else optics=result;}).catch(error=>console.warn("Wired glass fallback:",error));
 }

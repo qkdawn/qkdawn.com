@@ -42,9 +42,9 @@ void main(){
  vec2 glass=pane.xy*vec2(1.,-1.);
  float apparentHeight=.94*2.44;
  vec2 glassPixels=glass*(viewport.y/apparentHeight);
- vec3 emb=texture(emboss,glassPixels/176.).rgb;
- vec2 micro=texture(emboss,glassPixels/78.+vec2(.12,.29)).rg-.5;
- vec2 slope=(emb.rg-.5)*1.37+micro*.34;
+ // Satin relief: one soft scale, without a second layer of tiny flecks.
+ vec3 emb=textureLod(emboss,glassPixels/258.,.75).rgb;
+ vec2 slope=(emb.rg-.5)*.42;
  vec3 N=normalize(vec3(slope.x,-slope.y,1.));
  // The view ray intersects the glass, then projects again onto the scene
  // behind it. The second projection uses the authored scene depth.
@@ -54,37 +54,36 @@ void main(){
  vec2 sceneUV=composition+(planeUV+behind*.26)*fit;
  float dist=textureLod(scene,sceneUV,2.).a;
  sceneUV=composition+(planeUV+behind*(.14+.49*dist))*fit;
- vec2 bending=slope*texel*(2.02+9.2*dist);
+ vec2 bending=slope*texel*(1.55+7.8*dist);
  vec2 uv=sceneUV+bending;
- float lod=.13+2.55*dist;
+ float lod=.10+2.06*dist;
  vec3 bg=coneColor(uv,bending*.16,lod);
  vec3 mist=textureLod(scene,uv,4.35).rgb;
- bg=mix(bg,mist,.11+.11*dist);
- bg*=1.+dot(slope,vec2(-.14,-.12))+.067*(emb.b-.46);
+ bg=mix(bg,mist,.065+.085*dist);
+ bg*=1.+dot(slope,vec2(-.14,-.12))+.020*(emb.b-.46);
  // The galvanized grid lives within the glass, not on the scene.
- vec2 wireP=glassPixels/16.5+slope*.057;
+ vec2 wireP=glassPixels/17.5+slope*.045;
  float sx=strand(wireP.x),sy=strand(wireP.y);
  float wire=max(sx,sy),node=sx*sy;
  float edge=max(strand(wireP.x+.058),strand(wireP.y+.058))*(1.-wire*.61);
- float wireMetal=.56+.36*sin(slope.x*15.+slope.y*8.);
+ float wireMetal=.57+.14*sin(slope.x*9.+slope.y*6.);
  // Fixed window light, viewed from the same eye as the optics.
  vec3 light=vec3(-.89+.08*sin(phase*.38),.93,2.03);
  vec3 L=normalize(light-pane),V=normalize(eye-pane);
  vec3 H=normalize(L+V);
  float align=H.z;
- float lightPatch=smoothstep(.829,.992,align);
- bg=mix(bg,bg*.67+vec3(.12,.146,.169)+(.18+.20*lightPatch)*wireMetal,wire*(.67+.15*node));
- bg+=edge*(.09+.12*lightPatch)*vec3(.92,.97,1.);
+ float lightPatch=smoothstep(.885,.998,align);
+ bg=mix(bg,bg*.67+vec3(.12,.146,.169)+(.14+.14*lightPatch)*wireMetal,wire*(.59+.08*node));
+ bg+=edge*(.06+.065*lightPatch)*vec3(.92,.97,1.);
  float nv=max(dot(N,V),.001),nl=max(dot(N,L),0.);
  float nh=max(dot(N,H),0.);
  float f=.051+.949*pow(1.-max(dot(V,H),0.),5.);
- float brdf=ggx(nh,.38)*visibility(nv,.20)*visibility(nl,.20)/(4.*nv+.12);
- float glint=ggx(nh,.215)*visibility(nv,.15)*visibility(nl,.15)/(4.*nv+.12);
- float sheen=(brdf*.74+glint*.115)*f*11.4*mix(.095,1.,pow(lightPatch,1.48));
+ float brdf=ggx(nh,.475)*visibility(nv,.24)*visibility(nl,.24)/(4.*nv+.12);
+ float sheen=min(.135,brdf*f*4.2*pow(lightPatch,1.52));
  vec3 warm=vec3(1.,.957,.884);
- bg+=warm*(sheen+pow(lightPatch,3.7)*.145);
+ bg+=warm*(sheen+pow(lightPatch,3.9)*.057);
  // Cool shallow scatter away from the key, warm forward scatter under it.
- bg+=mix(vec3(.13,.20,.30),vec3(.86,.80,.69),lightPatch)*(.095*dist+.038);
+ bg+=mix(vec3(.13,.20,.30),vec3(.86,.80,.69),lightPatch)*(.059*dist+.026);
  bg*=mix(.84,1.,1.-smoothstep(.28,1.04,length(screen)));
  bg=1.-(1.-clamp(bg,0.,1.))*exp(-max(bg-1.,0.)*.25);
  outColor=vec4(bg,1.);
