@@ -4,13 +4,13 @@ import base64, json, pathlib
 
 ROOT = pathlib.Path(__file__).parent
 SITE = ROOT / 'site'
-TYPES = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'}
+TYPES = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'}
 files = {}
 for p in sorted(SITE.rglob('*')):
     if not p.is_file():
         continue
     kind = TYPES.get(p.suffix, 'application/octet-stream')
-    if p.suffix in {'.woff2', '.png', '.svg', '.ico'}:
+    if p.suffix in {'.woff2', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico'}:
         body = 'data:' + kind.split(';')[0] + ';base64,' + base64.b64encode(p.read_bytes()).decode('ascii')
         files['/' + p.relative_to(SITE).as_posix()] = [kind, body, True]
     else:

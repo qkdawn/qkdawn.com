@@ -8,7 +8,9 @@ Static Chinese site: through-line「写代码，做 AI，玩 XR。」, project g
 
 ```
 site/                 ← public files (edit these)
-  index.html          homepage
+  index.html          homepage (wired-glass entrance and interactive sunrise)
+  dawn/               homepage renderer and painting layers
+  room.html           previous piano-room homepage, with room views intact
   styles.css
   blog/
     index.html
@@ -89,3 +91,8 @@ Prebuilt `site/fonts/*.woff2` are already committed; most edits do not need this
 ## License
 
 Site content © Kun Qian. Third-party font licenses apply to font files (OFL).
+
+## 首页入口素材
+
+- Edvard Munch, *The Sun* (1911), Oslo University Aula. [馆藏说明](https://www.uio.no/english/about/culture/collection/aula/the-sun.html)，[图源与公版说明](https://commons.wikimedia.org/wiki/File:%22The_Sun%22_by_Edvard_Munch,_canvas_mounted_on_wall,_at_the_hall_of_ceremonies_at_University_of_Oslo.jpg)。
+- 夹丝压花玻璃灵感：[neilson 的原始发布](https://x.com/neilsonks/status/2118757539957633115)。此处独立实现材质和交互，不使用该作者的代码或影像。
