@@ -1,6 +1,7 @@
 // An independent implementation informed by Hankz's wired-glass lesson:
 // https://shader02.hkz404.com/lessons/wired-frosted-glass/
 // Visual reference: neilson, https://x.com/neilsonks/status/2118757539957633115
+import {jadeFragment} from './jade-field.js?v=1';
 const vertex=`#version 300 es
 out vec2 v;
 void main(){
@@ -12,43 +13,80 @@ const fragment=`#version 300 es
 precision highp float;
 in vec2 v;
 out vec4 outColor;
-uniform sampler2D scene,depth,emboss;
+uniform sampler2D scene,emboss;
 uniform vec2 viewport,fit,texel;
-uniform float viewX,t;
-float strand(float x){return 1.-smoothstep(.61,1.46,abs(x));}
+uniform vec3 eye;
+uniform float phase;
+vec3 coneColor(vec2 uv,vec2 c,float lod){
+ return vec3(textureLod(scene,uv+c,lod).r,textureLod(scene,uv,lod).g,textureLod(scene,uv-c,lod).b);
+}
+float ggx(float nh,float r){
+ float a2=r*r*r*r;
+ float s=1.-(1.-a2)*nh*nh;
+ return a2/(3.14159*s*s);
+}
+float visibility(float c,float a){return c/(c*(1.-a)+a);}
+float strand(float p){
+ float d=abs(fract(p+.5)-.5);
+ float aa=clamp(fwidth(p)*.58,.009,.12);
+ return 1.-smoothstep(.025-aa,.025+aa,d);
+}
 void main(){
- vec2 p=v*viewport;
- vec3 sampleN=texture(emboss,p/242.).rgb;
- vec2 slope=(sampleN.rg-.5)*1.18;
- vec3 N=normalize(vec3(slope,1.));
- vec2 st=(v-.5-vec2(viewX*.0136,0.))*fit+.5;
- float d=texture(depth,st).r;
- vec2 bending=slope*texel*(1.4+7.4*d);
- vec2 uv=st+bending;
- float lod=.22+3.25*d*d;
- vec2 prism=bending*.21;
- vec3 bg=vec3(textureLod(scene,uv+prism,lod).r,
-              textureLod(scene,uv,lod).g,
-              textureLod(scene,uv-prism,lod).b);
- // A refracted wire plane stays put while the image behind it moves.
- vec2 q=mod(p+slope*.95+8.,16.)-8.;
- float wire=max(strand(q.x),strand(q.y));
- float crest=max(strand(q.x+.85),strand(q.y+.85))*(1.-wire*.76);
- bg=mix(bg,vec3(.30,.35,.42),wire*.29);
- bg+=crest*vec3(.105,.107,.106);
- // A large soft light with a smaller GGX lobe catches raised granules.
- float sidelight=.5+.5*sin(t*.33);
- vec3 L=normalize(vec3(-.48+.25*sidelight+viewX*.020,.28,.91));
- vec3 V=normalize(vec3((.5-v.x)*.42, (.5-v.y)*.19,1.));
+ float ar=viewport.x/viewport.y;
+ vec3 front=normalize(-eye);
+ vec3 right=normalize(cross(front,vec3(0.,1.,0.)));
+ vec3 up=cross(right,front);
+ vec2 screen=vec2((v.x-.5)*ar,.5-v.y);
+ vec3 ray=normalize(front+(right*screen.x+up*screen.y)*.94);
+ vec3 pane=eye-ray*(eye.z/ray.z);
+ vec2 glass=pane.xy*vec2(1.,-1.);
+ float apparentHeight=.94*2.44;
+ vec2 glassPixels=glass*(viewport.y/apparentHeight);
+ vec3 emb=texture(emboss,glassPixels/176.).rgb;
+ vec2 micro=texture(emboss,glassPixels/78.+vec2(.12,.29)).rg-.5;
+ vec2 slope=(emb.rg-.5)*1.37+micro*.34;
+ vec3 N=normalize(vec3(slope.x,-slope.y,1.));
+ // The view ray intersects the glass, then projects again onto the scene
+ // behind it. The second projection uses the authored scene depth.
+ vec2 planeUV=glass/(vec2(ar,1.)*apparentHeight);
+ vec2 behind=ray.xy*vec2(1.,-1.)/(-ray.z*vec2(ar,1.)*apparentHeight);
+ vec2 composition=vec2(mix(.624,.506,smoothstep(.58,1.36,ar)),.50);
+ vec2 sceneUV=composition+(planeUV+behind*.26)*fit;
+ float dist=textureLod(scene,sceneUV,2.).a;
+ sceneUV=composition+(planeUV+behind*(.14+.49*dist))*fit;
+ vec2 bending=slope*texel*(2.02+9.2*dist);
+ vec2 uv=sceneUV+bending;
+ float lod=.13+2.55*dist;
+ vec3 bg=coneColor(uv,bending*.16,lod);
+ vec3 mist=textureLod(scene,uv,4.35).rgb;
+ bg=mix(bg,mist,.11+.11*dist);
+ bg*=1.+dot(slope,vec2(-.14,-.12))+.067*(emb.b-.46);
+ // The galvanized grid lives within the glass, not on the scene.
+ vec2 wireP=glassPixels/16.5+slope*.057;
+ float sx=strand(wireP.x),sy=strand(wireP.y);
+ float wire=max(sx,sy),node=sx*sy;
+ float edge=max(strand(wireP.x+.058),strand(wireP.y+.058))*(1.-wire*.61);
+ float wireMetal=.56+.36*sin(slope.x*15.+slope.y*8.);
+ // Fixed window light, viewed from the same eye as the optics.
+ vec3 light=vec3(-.89+.08*sin(phase*.38),.93,2.03);
+ vec3 L=normalize(light-pane),V=normalize(eye-pane);
  vec3 H=normalize(L+V);
+ float align=H.z;
+ float lightPatch=smoothstep(.829,.992,align);
+ bg=mix(bg,bg*.67+vec3(.12,.146,.169)+(.18+.20*lightPatch)*wireMetal,wire*(.67+.15*node));
+ bg+=edge*(.09+.12*lightPatch)*vec3(.92,.97,1.);
+ float nv=max(dot(N,V),.001),nl=max(dot(N,L),0.);
  float nh=max(dot(N,H),0.);
- float a2=.027;
- float den=1.+(a2-1.)*nh*nh;
- float ggx=a2/(3.14159*den*den);
- float soft=exp(-2.9*dot(v-vec2(.19+.13*sidelight,.23),v-vec2(.19+.13*sidelight,.23)));
- float diffuse=dot(slope,L.xy)*.12+(sampleN.b-.4)*.016;
- bg+=vec3(1.,.94,.86)*(min(ggx,.94)*(.031+.033*soft)+diffuse);
- bg=mix(bg,vec3(.95,.93,.88),(.025+.082*d)*soft);
+ float f=.051+.949*pow(1.-max(dot(V,H),0.),5.);
+ float brdf=ggx(nh,.38)*visibility(nv,.20)*visibility(nl,.20)/(4.*nv+.12);
+ float glint=ggx(nh,.215)*visibility(nv,.15)*visibility(nl,.15)/(4.*nv+.12);
+ float sheen=(brdf*.74+glint*.115)*f*11.4*mix(.095,1.,pow(lightPatch,1.48));
+ vec3 warm=vec3(1.,.957,.884);
+ bg+=warm*(sheen+pow(lightPatch,3.7)*.145);
+ // Cool shallow scatter away from the key, warm forward scatter under it.
+ bg+=mix(vec3(.13,.20,.30),vec3(.86,.80,.69),lightPatch)*(.095*dist+.038);
+ bg*=mix(.84,1.,1.-smoothstep(.28,1.04,length(screen)));
+ bg=1.-(1.-clamp(bg,0.,1.))*exp(-max(bg-1.,0.)*.25);
  outColor=vec4(bg,1.);
 }`;
 function shader(gl,kind,src){
@@ -59,34 +97,63 @@ function shader(gl,kind,src){
 function img(url){
  return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=url;});
 }
-export async function mountWiredGlass(canvas,source,readLook,reduce,isClosed){
- if(!source)return null;
+export async function mountWiredGlass(canvas,readLook,reduce,isClosed){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,powerPreference:'low-power'});
  if(!gl)return null;
  const controller={dead:false};
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();controller.dead=true;canvas.hidden=true;},{once:true});
- const [,depth,emboss]=await Promise.all([source.decode(),img('/dawn/assets/orchid-depth.webp'),img('/dawn/assets/pebble.webp')]);
+ const emboss=await img('/dawn/assets/pebble.webp');
  if(!isClosed()||gl.isContextLost())return null;
- const vs=shader(gl,gl.VERTEX_SHADER,vertex),fs=shader(gl,gl.FRAGMENT_SHADER,fragment);
- const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
- gl.deleteShader(vs);gl.deleteShader(fs);
- if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ function make(frag){
+  const vs=shader(gl,gl.VERTEX_SHADER,vertex),fs=shader(gl,gl.FRAGMENT_SHADER,frag);
+  const p=gl.createProgram();gl.attachShader(p,vs);gl.attachShader(p,fs);gl.linkProgram(p);
+  gl.deleteShader(vs);gl.deleteShader(fs);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+  return p;
+ }
+ const program=make(fragment),jade=make(jadeFragment);
  gl.useProgram(program);
  const uniforms={};
- for(const n of ['scene','depth','emboss','viewport','fit','texel','viewX','t'])uniforms[n]=gl.getUniformLocation(program,n);
- const tex=[];
- for(const [i,name,im,repeat] of [[0,'scene',source,false],[1,'depth',depth,false],[2,'emboss',emboss,true]]){
-  const texture=gl.createTexture();tex.push(texture);
-  gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,texture);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
-  gl.uniform1i(uniforms[name],i);
- }
- const dims=[source.naturalWidth,source.naturalHeight];
+ for(const n of ['scene','emboss','viewport','fit','texel','eye','phase'])uniforms[n]=gl.getUniformLocation(program,n);
+ // Draw the procedural scene at bounded resolution, then build its mip
+ // pyramid in the same texture used for depth-dependent glass scattering.
+ const dims=innerWidth<600?[448,336]:[688,432];
+ const atlas=gl.createTexture(),normal=gl.createTexture(),fbo=gl.createFramebuffer();
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,atlas);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,dims[0],dims[1],0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,atlas,0);
+ if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Jade framebuffer incomplete');
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ gl.uniform1i(uniforms.scene,0);
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,normal);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,emboss);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ gl.generateMipmap(gl.TEXTURE_2D);
+ gl.uniform1i(uniforms.emboss,1);
  gl.uniform2f(uniforms.texel,1/dims[0],1/dims[1]);
- let next=0,ambient=0,last=0;
+ const jadeSize=gl.getUniformLocation(jade,'atlas'),jadeTime=gl.getUniformLocation(jade,'clock');
+ let fieldStamp=-Infinity;
+ function updateField(now,phase){
+  if(now-fieldStamp<86||(reduce.matches&&fieldStamp!==-Infinity))return;
+  fieldStamp=now;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+  gl.viewport(0,0,...dims);
+  gl.useProgram(jade);gl.uniform2f(jadeSize,...dims);gl.uniform1f(jadeTime,phase);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,atlas);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.useProgram(program);
+ }
+ let next=0,ambient=0,last=performance.now();
+ const eye=[0,0,2.44];
+ let moving=false;
  const epoch=performance.now();
  function draw(){
   if(controller.dead||gl.isContextLost()||document.hidden)return false;
@@ -94,18 +161,28 @@ export async function mountWiredGlass(canvas,source,readLook,reduce,isClosed){
   if(!w||!h)return false;
   const quality=Math.min(1,.78+Math.max(0,innerWidth-650)/3900,Math.sqrt(1000000/(w*h)));
   const width=Math.max(1,Math.round(w*quality)),height=Math.max(1,Math.round(h*quality));
-  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;gl.viewport(0,0,width,height);}
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+  const now=performance.now(),phase=reduce.matches?0:(now-epoch)/1000;
+  updateField(now,phase);
+  gl.viewport(0,0,width,height);
   const cover=Math.max(1.36*w/dims[0],1.08*h/dims[1]);
   gl.uniform2f(uniforms.viewport,w,h);
   gl.uniform2f(uniforms.fit,w/(dims[0]*cover),h/(dims[1]*cover));
-  gl.uniform1f(uniforms.viewX,readLook());
-  last=performance.now();gl.uniform1f(uniforms.t,reduce.matches?0:(last-epoch)/1000);
+  const ease=reduce.matches?1:1-Math.exp(-Math.max(12,Math.min(68,now-last))*.013);
+  const [x,y,z]=readLook();
+  const dest=[x*.57,y*.41,2.44-z*.60];
+  moving=false;
+  for(let i=0;i<3;i++){eye[i]+=(dest[i]-eye[i])*ease;if(Math.abs(eye[i]-dest[i])>.002)moving=true;}
+  gl.uniform3fv(uniforms.eye,eye);
+  last=now;gl.uniform1f(uniforms.phase,phase);
+  canvas.dataset.jadeFrame=fieldStamp.toFixed(0);
+  canvas.dataset.camera=eye.map(x=>x.toFixed(3)).join(',');
   gl.drawArrays(gl.TRIANGLES,0,3);
   return true;
  }
  function redraw(){
   if(next||controller.dead||!isClosed())return;
-  next=requestAnimationFrame(()=>{next=0;draw();});
+  next=requestAnimationFrame(()=>{next=0;if(draw()&&moving)redraw();});
  }
  function pulse(){
   if(controller.dead||!isClosed())return;
@@ -122,7 +199,7 @@ export async function mountWiredGlass(canvas,source,readLook,reduce,isClosed){
   },
   dispose(){
    cancelAnimationFrame(next);clearTimeout(ambient);resize.disconnect();
-   tex.forEach(x=>gl.deleteTexture(x));gl.deleteProgram(program);controller.dead=true;
+   [atlas,normal].forEach(x=>gl.deleteTexture(x));gl.deleteFramebuffer(fbo);gl.deleteProgram(jade);gl.deleteProgram(program);controller.dead=true;
   }
  });
  if(!draw()){controller.dispose();return null;}
