@@ -131,6 +131,8 @@
 .veil[data-dragging]{cursor:grabbing}
 .veil > .veil-fallback{background:#1b433c}
 .world > .veil-optics{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pane-vector{position:absolute;inset:0 auto auto 0;width:420px;height:88px;transform-origin:0 0;pointer-events:none;overflow:visible}
+.pane-vector[hidden]{display:none!important}
 .world{background:radial-gradient(ellipse at 26% 20%,#71a99d,transparent 39%),radial-gradient(ellipse at 85% 70%,#2a7b69,transparent 43%),linear-gradient(124deg,#174137,#112a29 42%,#285f51 76%,#092120)}
 .experience[data-optics="ready"] .veil{background:transparent}
 .experience[data-optics="ready"] .veil-fallback{visibility:hidden}
@@ -161,6 +163,9 @@
 <main id="experience" class="experience">
   <section id="world" class="world" tabindex="0" aria-label="翡翠鎏金流体画，可移动视角" inert>
     <canvas class="veil-optics" id="optics" aria-hidden="true" hidden></canvas>
+    <svg class="pane-vector" id="pane-vector" viewBox="0 0 420 88" aria-hidden="true" hidden>
+      <text x="210" y="46" dominant-baseline="central" text-anchor="middle" font-family="Arial, sans-serif" font-size="51" font-weight="700" letter-spacing="12" fill="#e5eddb">QKDAWN</text>
+    </svg>
     <h1 id="world-title" class="sr-only" tabindex="-1">翡翠鎏金</h1>
     <footer class="world-foot">
       <button id="reset" class="icon-button" type="button" aria-label="复原画面" title="复原画面" hidden><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 1 1 .8 6M4 4v6h6"/></svg></button>
@@ -184,7 +189,7 @@
 <script type="module">
 const page=document.querySelector('#experience');
 const world=document.querySelector('#world'),veil=document.querySelector('#veil');
-const nav=document.querySelector('#site-nav'),canvas=document.querySelector('#optics');
+const nav=document.querySelector('#site-nav'),canvas=document.querySelector('#optics'),paneVector=document.querySelector('#pane-vector');
 const reset=document.querySelector('#reset'),fx=document.querySelector('#fracture');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const motionToggle=document.querySelector('#motion-toggle');
@@ -210,8 +215,8 @@ function primeGlass(){
   const get=(name)=>{const m=styles.getPropertyValue(name).trim().match(/^url\(["']?(.*?)["']?\)$/);if(!m)return null;const im=new Image();im.decoding='async';im.src=m[1];return im;};
   paneGrain=get('--glass-grain');
   if(loadOptics)return;
-  loadOptics=import('/dawn/wired-glass.js?v=11').then(({mountWiredGlass})=>
-    mountWiredGlass(canvas,()=>[look,lookY,zoom],motion,()=>true)
+  loadOptics=import('/dawn/wired-glass.js?v=13').then(({mountWiredGlass})=>
+    mountWiredGlass(canvas,paneVector,()=>[look,lookY,zoom],motion,()=>true)
   ).then(result=>{
     if(!result)return;
     optics=result;
