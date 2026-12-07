@@ -7,6 +7,29 @@ in vec2 v;
 out vec4 color;
 uniform vec2 atlas;
 uniform float clock,extent;
+#ifdef DIRECT_JADE
+uniform sampler2D depthField;
+uniform vec2 screenFit;
+uniform vec3 viewEye;
+uniform float viewportAspect;
+vec2 exposedUV(){
+ float ar=viewportAspect;
+ vec3 front=normalize(-viewEye);
+ vec3 right=normalize(cross(front,vec3(0.,1.,0.)));
+ vec3 up=cross(right,front);
+ vec2 screen=vec2((v.x-.5)*min(ar,3.4),.5-v.y);
+ vec3 ray=normalize(front+(right*screen.x+up*screen.y)*.94);
+ vec3 hit=viewEye-ray*(viewEye.z/ray.z);
+ vec2 flip=vec2(1.,-1.);
+ vec2 viewportScale=vec2(ar,1.)*(.94*2.44);
+ vec2 flatUV=hit.xy*flip/viewportScale;
+ vec2 offset=ray.xy*flip/(-ray.z*viewportScale);
+ vec2 centre=vec2(mix(.624,.506,smoothstep(.58,1.36,ar))-.5,0.);
+ vec2 scatterUV=.5+(centre+(flatUV+offset*.26)*screenFit)/extent;
+ float distance=textureLod(depthField,scatterUV,2.).a;
+ return .5+(centre+(flatUV+offset*(.14+.49*distance))*screenFit)/extent;
+}
+#endif
 const mat2 turn=mat2(.8,.6,-.6,.8);
 
 float hash(vec2 p) {
@@ -33,7 +56,12 @@ float line(float d,float w,float aa){
  return 1.-smoothstep(w,w+aa,abs(d));
 }
 void main(){
- vec2 st=(vec2(v.x,1.-v.y)-.5)*vec2(atlas.x/atlas.y,1.);
+ #ifdef DIRECT_JADE
+ vec2 sampleUV=exposedUV();
+ #else
+ vec2 sampleUV=vec2(v.x,1.-v.y);
+ #endif
+ vec2 st=(sampleUV-.5)*vec2(atlas.x/atlas.y,1.);
  vec2 p=st*(4.3*extent)+vec2(7.13,4.51);
  float t=clock*.075;
  vec2 drift=vec2(sin(t*.71),cos(t*.53))*.33;
@@ -67,7 +95,13 @@ void main(){
 
  // Screen derivatives recover a surface normal without more field evaluations.
  float height=f*.65+r.x*.26+pale*.047+foil*.019;
- vec3 N=normalize(vec3(dFdx(height)*atlas.y*.25,dFdy(height)*atlas.y*.25,1.));
+ #ifdef DIRECT_JADE
+ vec2 shadeNormal=vec2(dFdx(height)*atlas.y/atlas.x/max(length(dFdx(sampleUV)),.00001),
+                       -dFdy(height)/max(length(dFdy(sampleUV)),.00001))*.25;
+ #else
+ vec2 shadeNormal=vec2(dFdx(height),dFdy(height))*atlas.y*.25;
+ #endif
+ vec3 N=normalize(vec3(shadeNormal,1.));
  vec3 H=normalize(vec3(-.38+.16*sin(t),.43,.91));
  float k=max(dot(H,N),0.);
  float ridge=pow(k,21.);
@@ -81,5 +115,9 @@ void main(){
  stone=mix(stone,gold,foil*.96);
  float recession=mix(.64,.32,smoothstep(.24,.73,q.x*.52+r.y*.48));
  recession-=foil*.29+pale*.10;
+ #ifdef DIRECT_JADE
+ color=vec4(stone,1.);
+ #else
  color=vec4(stone,recession);
+ #endif
 }`;
