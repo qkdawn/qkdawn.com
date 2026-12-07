@@ -152,7 +152,7 @@
 .veil > .veil-fallback::after{inset:0;pointer-events:none}
 .experience:not(.open) .world-foot{visibility:hidden}
 #motion-toggle[hidden],#motion-toggle svg[hidden],#reset[hidden]{display:none!important}
-.pane-wordmark{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);font-size:clamp(1.35rem,3vw,2.4rem);letter-spacing:.23em;font-weight:700;color:#e5eddb;pointer-events:none}
+.pane-wordmark{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);font-size:clamp(1.65rem,3.8vw,2.8rem);letter-spacing:.23em;font-weight:700;color:#d2c8ad;-webkit-text-stroke:.4px #29443c;pointer-events:none}
 .experience[data-optics="ready"] .pane-wordmark{visibility:hidden}
 .site-nav{margin-left:auto}
 .veil:focus-visible{outline:1px solid #daebddaa;outline-offset:-5px}
@@ -164,7 +164,7 @@
   <section id="world" class="world" tabindex="0" aria-label="翡翠鎏金流体画，可移动视角" inert>
     <canvas class="veil-optics" id="optics" aria-hidden="true" hidden></canvas>
     <svg class="pane-vector" id="pane-vector" viewBox="0 0 420 88" aria-hidden="true" hidden>
-      <text x="210" y="46" dominant-baseline="central" text-anchor="middle" font-family="Arial, sans-serif" font-size="51" font-weight="700" letter-spacing="12" fill="#e5eddb">QKDAWN</text>
+      <text x="210" y="46" dominant-baseline="central" text-anchor="middle" font-family="Arial, sans-serif" font-size="51" font-weight="700" letter-spacing="12" fill="#d2c8ad" stroke="#29443c" stroke-width="2.1" stroke-linejoin="round" paint-order="stroke fill">QKDAWN</text>
     </svg>
     <h1 id="world-title" class="sr-only" tabindex="-1">翡翠鎏金</h1>
     <footer class="world-foot">
@@ -215,7 +215,7 @@ function primeGlass(){
   const get=(name)=>{const m=styles.getPropertyValue(name).trim().match(/^url\(["']?(.*?)["']?\)$/);if(!m)return null;const im=new Image();im.decoding='async';im.src=m[1];return im;};
   paneGrain=get('--glass-grain');
   if(loadOptics)return;
-  loadOptics=import('/dawn/wired-glass.js?v=13').then(({mountWiredGlass})=>
+  loadOptics=import('/dawn/wired-glass.js?v=14').then(({mountWiredGlass})=>
     mountWiredGlass(canvas,paneVector,()=>[look,lookY,zoom],motion,()=>true)
   ).then(result=>{
     if(!result)return;
@@ -325,10 +325,10 @@ function fracture(sx,sy){
   const light=art.createLinearGradient(0,0,w,h);
   light.addColorStop(0,'#fff1d42a');light.addColorStop(.75,'#7287ad12');light.addColorStop(1,'#27334f2e');
   art.fillStyle=light;art.fillRect(0,0,w,h);
-  const letterSize=limit(w*.030,23,38),gap=letterSize*.18;
-  art.font='700 '+letterSize+'px Arial, sans-serif';art.textBaseline='middle';art.fillStyle='#e5eddb';
+  const letterSize=limit(w*.038,27,45),gap=letterSize*.18;
+  art.font='700 '+letterSize+'px Arial, sans-serif';art.textBaseline='middle';art.fillStyle='#d2c8ad';art.strokeStyle='#29443c';art.lineWidth=1.05;
   let wordX=(w-art.measureText('QKDAWN').width-gap*5)*.5;
-  for(const glyph of 'QKDAWN'){art.fillText(glyph,wordX,h*.43);wordX+=art.measureText(glyph).width+gap;}
+  for(const glyph of 'QKDAWN'){art.strokeText(glyph,wordX,h*.43);art.fillText(glyph,wordX,h*.43);wordX+=art.measureText(glyph).width+gap;}
   if(paneGrain?.naturalWidth){
     const pat=art.createPattern(paneGrain,'repeat');
     if(pat){pat.setTransform?.(new DOMMatrix().scale(101/paneGrain.naturalWidth));art.fillStyle=pat;art.fillRect(0,0,w,h)}

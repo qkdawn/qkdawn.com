@@ -1,7 +1,7 @@
 // An independent implementation informed by Hankz's wired-glass lesson:
 // https://shader02.hkz404.com/lessons/wired-frosted-glass/
 // Visual reference: neilson, https://x.com/neilsonks/status/2118757539957633115
-import {jadeFragment} from './jade-field.js?v=6';
+import {jadeFragment,PANE_TRACK} from './jade-field.js?v=7';
 const vertex=`#version 300 es
 out vec2 v;
 void main(){
@@ -33,7 +33,7 @@ float strand(float p){
 }
 void main(){
  float ar=viewport.x/viewport.y;
- vec3 front=normalize(-eye);
+ vec3 front=normalize(vec3(eye.xy*${PANE_TRACK},0.)-eye);
  vec3 right=normalize(cross(front,vec3(0.,1.,0.)));
  vec3 up=cross(right,front);
  vec2 screen=vec2((v.x-.5)*min(ar,3.4),.5-v.y);
@@ -144,9 +144,9 @@ export async function mountWiredGlass(canvas,mark,readLook,reduce,isClosed){
  gl.uniform1i(uniforms.emboss,1);
  const type=document.createElement('canvas');type.width=420;type.height=88;
  const brush=type.getContext('2d');
- brush.font='700 51px Arial, sans-serif';brush.textBaseline='middle';brush.fillStyle='#e5eddb';
+ brush.font='700 51px Arial, sans-serif';brush.textBaseline='middle';brush.fillStyle='#d2c8ad';brush.strokeStyle='#29443c';brush.lineWidth=2.1;brush.lineJoin='round';
  let pen=(type.width-brush.measureText('QKDAWN').width-60)*.5;
- for(const glyph of 'QKDAWN'){brush.fillText(glyph,pen,46);pen+=brush.measureText(glyph).width+12;}
+ for(const glyph of 'QKDAWN'){brush.strokeText(glyph,pen,46);brush.fillText(glyph,pen,46);pen+=brush.measureText(glyph).width+12;}
  gl.uniform2f(uniforms.texel,1/dims[0],1/dims[1]);
  const jadeSize=gl.getUniformLocation(jade,'atlas'),jadeTime=gl.getUniformLocation(jade,'clock'),jadeExtent=gl.getUniformLocation(jade,'extent');
  let fieldStamp=-Infinity,lastExtent=0;
@@ -169,20 +169,35 @@ export async function mountWiredGlass(canvas,mark,readLook,reduce,isClosed){
  let markMatrix=[1,0,0,1,0,0];
  function projectMark(w,h){
   const ar=w/h,span=.94*2.44;
-  const logoW=Math.min(282,Math.max(187,w*.223)),logoH=Math.min(63,Math.max(41,w*.048));
+  const logoW=Math.min(365,Math.max(230,w*.293)),logoH=logoW*88/420;
   const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
   const unit=a=>{const n=Math.hypot(...a);return a.map(k=>k/n);};
-  const forward=unit(eye.map(k=>-k)),right=unit(cross(forward,[0,1,0])),up=cross(right,forward);
+  const forward=unit([-eye[0]*(1-PANE_TRACK),-eye[1]*(1-PANE_TRACK),-eye[2]]),right=unit(cross(forward,[0,1,0])),up=cross(right,forward);
   const origin=[-logoW*.5,h*(.5-.43)+logoH*.5];
   const screen=(x,y)=>{
    const delta=[x*span/h-eye[0],y*span/h-eye[1],-eye[2]],z=dot(delta,forward);
    return [w*(.5+dot(delta,right)/(z*.94*Math.min(ar,3.4))),
            h*(.5-dot(delta,up)/(z*.94))];
   };
-  const tl=screen(...origin),tr=screen(origin[0]+logoW,origin[1]),bl=screen(origin[0],origin[1]-logoH);
-  markMatrix=[(tr[0]-tl[0])/420,(tr[1]-tl[1])/420,(bl[0]-tl[0])/88,(bl[1]-tl[1])/88,tl[0],tl[1]];
-  const xform='matrix('+markMatrix.map(n=>n.toFixed(5)).join(',')+')';
+  const [x,y]=origin;
+  const tl=screen(x,y),tr=screen(x+logoW,y),br=screen(x+logoW,y-logoH),bl=screen(x,y-logoH);
+  const centre=screen(x+logoW*.5,y-logoH*.5);
+  const dx1=tr[0]-br[0],dx2=bl[0]-br[0],dx3=tl[0]-tr[0]+br[0]-bl[0];
+  const dy1=tr[1]-br[1],dy2=bl[1]-br[1],dy3=tl[1]-tr[1]+br[1]-bl[1];
+  const determinant=dx1*dy2-dx2*dy1;
+  const gx=(dx3*dy2-dx2*dy3)/determinant,gy=(dx1*dy3-dx3*dy1)/determinant;
+  // All four corners use the same camera and world plane as the wire grid.
+  const xform='matrix3d('+[
+   (tr[0]*(1+gx)-tl[0])/420,(tr[1]*(1+gx)-tl[1])/420,0,gx/420,
+   (bl[0]*(1+gy)-tl[0])/88,(bl[1]*(1+gy)-tl[1])/88,0,gy/88,
+   0,0,1,0,tl[0],tl[1],0,1
+  ].map(n=>n.toFixed(8)).join(',')+')';
+  // The flying fragments use a matching local image of the ink at impact.
+  const l=screen(x,y-logoH*.5),r=screen(x+logoW,y-logoH*.5);
+  const t=screen(x+logoW*.5,y),b=screen(x+logoW*.5,y-logoH);
+  markMatrix=[(r[0]-l[0])/420,(r[1]-l[1])/420,(b[0]-t[0])/88,(b[1]-t[1])/88,
+   centre[0]-(r[0]-l[0]+b[0]-t[0])*.5,centre[1]-(r[1]-l[1]+b[1]-t[1])*.5];
   if(mark.style.transform!==xform)mark.style.transform=xform;
  }
  function draw(){
@@ -202,7 +217,7 @@ export async function mountWiredGlass(canvas,mark,readLook,reduce,isClosed){
   if(playing&&wasPlaying)phaseMs+=Math.min(240,Math.max(0,now-clockAt));
   clockAt=now;wasPlaying=playing;
   const phase=phaseMs/1000;
-  const extent=1.84+Math.max(0,w/h-2.17)*.57;
+  const extent=2.02+Math.max(0,w/h-2.17)*.57;
   gl.viewport(0,0,width,height);
   const cover=Math.max(1.36*w/dims[0],1.08*h/dims[1]);
   const fit=[w/(dims[0]*cover),h/(dims[1]*cover)];

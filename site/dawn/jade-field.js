@@ -1,6 +1,7 @@
 // Two nested domain warps, based on the techniques documented by Hankz
 // (shader02.hkz404.com/lessons/fluid-jade-nebula/) and Inigo Quilez
 // (iquilezles.org/articles/warp/warp.htm). This field does not use an image.
+export const PANE_TRACK=.27;
 export const jadeFragment=`#version 300 es
 precision highp float;
 in vec2 v;
@@ -14,7 +15,7 @@ uniform vec3 viewEye;
 uniform float viewportAspect;
 vec2 exposedUV(){
  float ar=viewportAspect;
- vec3 front=normalize(-viewEye);
+ vec3 front=normalize(vec3(viewEye.xy*${PANE_TRACK},0.)-viewEye);
  vec3 right=normalize(cross(front,vec3(0.,1.,0.)));
  vec3 up=cross(right,front);
  vec2 screen=vec2((v.x-.5)*min(ar,3.4),.5-v.y);
