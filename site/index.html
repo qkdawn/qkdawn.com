@@ -58,6 +58,7 @@
   transition: opacity 180ms ease-out, visibility 0s linear 0s;
 }
 .veil > .veil-fallback,
+.veil > .veil-optics,
 .veil > .veil-shade,
 .veil > .veil-ui {
   position: absolute;
@@ -144,6 +145,7 @@
 .veil{background:#e6ebf3;--look-x:0%;touch-action:pan-y;cursor:grab;color:#30394b}
 .veil[data-dragging]{cursor:grabbing}
 .veil > .veil-fallback{background:#dce6ee}
+.veil > .veil-optics{width:100%;height:100%;pointer-events:none}
 .veil > .veil-fallback::before{inset:-4% -18%;background:var(--glass-scene) 50% 50%/cover no-repeat;transform:translate3d(var(--look-x),0,0);transition:transform 130ms ease-out;will-change:transform}
 .veil[data-dragging] > .veil-fallback::before{transition:none}
 .veil > .veil-fallback::after{background:var(--glass-grain) 0 0/101px 101px repeat;opacity:.92}
@@ -175,7 +177,7 @@
     </footer>
   </section>
   <section id="veil" class="veil" aria-label="夹丝压花玻璃入口：可左右拖动；按住或双击打开">
-    <div class="veil-fallback" aria-hidden="true"></div><div class="veil-shade" aria-hidden="true"></div>
+    <div class="veil-fallback" aria-hidden="true"></div><canvas class="veil-optics" id="optics" aria-hidden="true" hidden></canvas><div class="veil-shade" aria-hidden="true"></div>
     <div class="veil-ui">
       <div class="threshold-title"><button id="enter" class="open-pane" type="button"><span>进入</span></button><noscript><style>#enter{display:none}.site-nav{visibility:visible!important}</style><a class="open-pane" href="/room">进入琴房</a></noscript></div>
     </div>
@@ -192,12 +194,15 @@ const world=document.querySelector('#world'),veil=document.querySelector('#veil'
 const nav=document.querySelector('#site-nav'),proxy=document.querySelector('#proxy'),sea=document.querySelector('#proxy-sea'),horizon=document.querySelector('#horizon-preview');
 const enter=document.querySelector('#enter'),reset=document.querySelector('#reset'),fx=document.querySelector('#fracture');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-let viewer,opened=false,look=0,held=null,paneScene,paneGrain;
-function tuneView(n){look=limit(n,-12.5,12.5);veil.style.setProperty('--look-x',look.toFixed(2)+'%');}
+let viewer,optics,opened=false,look=0,held=null,paneScene,paneGrain;
+function tuneView(n){look=limit(n,-12.5,12.5);veil.style.setProperty('--look-x',look.toFixed(2)+'%');optics?.redraw();}
 function primeGlass(){
   const styles=getComputedStyle(veil);
   const get=(name)=>{const m=styles.getPropertyValue(name).trim().match(/^url\(["']?(.*?)["']?\)$/);if(!m)return null;const im=new Image();im.decoding='async';im.src=m[1];return im;};
   paneScene=get('--glass-scene');paneGrain=get('--glass-grain');
+  if(!opened&&paneScene)import('/dawn/wired-glass.js').then(({mountWiredGlass})=>
+    mountWiredGlass(document.querySelector('#optics'),paneScene,()=>look,reduce,()=>!opened)
+  ).then(result=>{if(opened)result?.dispose();else optics=result;}).catch(()=>{});
 }
 const tiny='/dawn/assets/preview.jpg';
 function preloadSmall(){if(!proxy.getAttribute('src')){proxy.src=tiny;sea.src=tiny;}}
@@ -240,6 +245,8 @@ function fracture(sx,sy){
   const art=sc.getContext('2d'),ctx=fx.getContext('2d');
   if(!art||!ctx)return;
   art.scale(xs,ys);
+  const sampled=optics?.snapshot(art,w,h);
+  if(!sampled){
   art.fillStyle='#dce7ef';art.fillRect(0,0,w,h);
   if(paneScene?.naturalWidth){
     const mult=Math.max(w*1.36/paneScene.naturalWidth,h*1.08/paneScene.naturalHeight);
@@ -256,6 +263,7 @@ function fracture(sx,sy){
     art.strokeStyle='#30473748';art.lineWidth=.65;art.beginPath();
     for(let a=0;a<w;a+=9){art.moveTo(a,0);art.lineTo(a,h)}
     for(let b=0;b<h;b+=9){art.moveTo(0,b);art.lineTo(w,b)}art.stroke();
+  }
   }
   const pieces=crackCells(w,h,sx,sy).map(o=>{
     const p=new Path2D();o.poly.forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y));p.closePath();
@@ -301,6 +309,7 @@ function show(e){
   preloadSmall();
   requestAnimationFrame(()=>{
     if(!reduce.matches)try{fracture(e.detail>0?limit(e.clientX-rect.left,0,rect.width):rect.width*.5,e.detail>0?limit(e.clientY-rect.top,0,rect.height):rect.height*.57);}catch{fx.hidden=true;}
+    optics?.dispose();optics=null;
     setTimeout(()=>{
       import('/dawn/painting.js?v=5').then(({mountPainting})=>{
         const host=document.querySelector('#painting'); viewer=mountPainting(host);
