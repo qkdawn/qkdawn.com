@@ -18,10 +18,8 @@ const css = `
 .dawn-layer-focus{position:absolute;z-index:1;pointer-events:none;transform:translate(-50%,-50%);width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:transparent}
 .dawn-layer-focus:focus-visible{outline:1px solid #fff7da;box-shadow:0 0 0 3px #1e2b3366}
 .dawn-layer-focus:focus-visible::after{content:attr(data-tip);position:absolute;left:50%;top:calc(100% + .5rem);transform:translateX(-50%);padding:.32rem .5rem;border-radius:2px;background:#293237ed;color:#fff3d1;white-space:nowrap;font:12px/1.4 sans-serif}
-@keyframes dawnSunTurn{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
 @keyframes dawnWaterDrift{0%,100%{transform:translateX(0)}37%{transform:translateX(.46%)}69%{transform:translateX(-.37%)}}
 @keyframes dawnReflectionLight{0%,100%{opacity:0;transform:translateX(-4%)}52%{opacity:.22;transform:translateX(4%)}}
-.dawn-sun .dawn-texture{animation:dawnSunTurn 58s linear infinite paused}
 .dawn-water .dawn-texture{animation:dawnWaterDrift 10.5s ease-in-out infinite paused}
 .dawn-glint{position:absolute;inset:53% 12% 14%;background:radial-gradient(ellipse,#fffae8a9 0%,#fff6d249 29%,transparent 70%);pointer-events:none;opacity:0;animation:dawnReflectionLight 6.8s ease-in-out infinite paused}
 .dawn-plate[data-moving] .dawn-texture,.dawn-plate[data-moving] .dawn-glint{animation-play-state:running}
