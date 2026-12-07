@@ -54,6 +54,26 @@ float strata(vec2 p,int layers){
  }
  return sum/energy;
 }
+// Gradient of the quintic interpolation, carried through each rotated octave.
+vec3 heightSample(vec2 p){
+ vec3 sum=vec3(0.);
+ float amplitude=1.,weight=0.;
+ mat2 basis=mat2(1.);
+ const mat2 stepRot=mat2(.8,.6,-.6,.8)*2.018;
+ for(int j=0;j<6;j++){
+  vec2 i=floor(p),f=fract(p);
+  vec2 u=f*f*f*(f*(f*6.-15.)+10.);
+  vec2 g=30.*f*f*(f-1.)*(f-1.);
+  float a=hash(i),b=hash(i+vec2(1,0)),c=hash(i+vec2(0,1)),d=hash(i+1.);
+  float sampleValue=mix(mix(a,b,u.x),mix(c,d,u.x),u.y);
+  vec2 sampleGradient=g*vec2(mix(b-a,d-c,u.y),mix(c-a,d-b,u.x));
+  float soften=j==5?.40:j==4?.77:1.;
+  sum+=amplitude*vec3(sampleValue,transpose(basis)*sampleGradient*soften);
+  weight+=amplitude;
+  amplitude*=.49; basis=stepRot*basis; p=stepRot*p+vec2(5.31,9.27);
+ }
+ return sum/weight;
+}
 vec3 displayTone(vec3 rgb){
  // Filmic highlight compression, then encode the monitor-facing color.
  rgb=max(rgb,0.);
@@ -82,7 +102,8 @@ void main(){
  vec2 r=vec2(strata(first+vec2(2.42,5.18)+drift*.91,4),
              strata(first+vec2(8.9,2.12)-drift*.88,4));
  vec2 swirl=p+(r-.5)*3.54+shear*.45+drift*.23;
- float f=strata(swirl,6);
+ vec3 heightfield=heightSample(swirl);
+ float f=heightfield.x;
 
  // The jade is mixed as light, not directly as display colors.
  vec3 ink=vec3(.0025,.010,.012),deep=vec3(.0065,.046,.045);
@@ -97,12 +118,8 @@ void main(){
  stone=mix(stone,milk,pale*.42);
  stone=mix(ink,stone,mix(.27,1.,smoothstep(.18,.56,r.y)));
 
- // Sample the procedural height at fixed field offsets. Unlike pixel
- // derivatives on the full image this doesn't sketch 2x2 blocks into the sheen.
- float stepSize=.0135;
- vec2 slope=vec2(strata(swirl+vec2(stepSize,0.),6)-f,
-                 strata(swirl+vec2(0.,stepSize),6)-f)/stepSize;
- vec3 N=normalize(vec3(-slope*.429,1.));
+ // Use the continuous field gradient rather than re-running the noise tree twice.
+ vec3 N=normalize(vec3(-heightfield.yz*.403,1.));
  vec3 L=normalize(vec3(-.57+.072*sin(t*.76),-.53,.79));
  vec3 H=normalize(L+vec3(0.,0.,1.));
  float diffuse=max(dot(N,L),0.);

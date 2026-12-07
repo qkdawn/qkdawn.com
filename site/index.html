@@ -215,7 +215,7 @@ function primeGlass(){
   const get=(name)=>{const m=styles.getPropertyValue(name).trim().match(/^url\(["']?(.*?)["']?\)$/);if(!m)return null;const im=new Image();im.decoding='async';im.src=m[1];return im;};
   paneGrain=get('--glass-grain');
   if(loadOptics)return;
-  loadOptics=import('/dawn/wired-glass.js?v=14').then(({mountWiredGlass})=>
+  loadOptics=import('/dawn/wired-glass.js?v=17').then(({mountWiredGlass})=>
     mountWiredGlass(canvas,paneVector,()=>[look,lookY,zoom],motion,()=>true)
   ).then(result=>{
     if(!result)return;
@@ -237,7 +237,7 @@ function impactWeb(w,h,sx,sy){
   let seed=((sx*193+sy*341+73)*6139)>>>0;
   const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   const turn=rnd()*Math.PI*2;
-  const radii=[0,d*.048,d*.132,d*.27,d*.49,Math.max(d*.66,reach*.80),reach*1.62];
+  const radii=[0,d*.025,d*.109,d*.234,d*.465,Math.max(d*.66,reach*.80),reach*1.62];
   const spoke=Array.from({length:n},(_,i)=>{
     const a=turn+(i+(rnd()-.5)*.42)*Math.PI*2/n;
     let lastRadius=0;
@@ -249,7 +249,7 @@ function impactWeb(w,h,sx,sy){
       return [sx+Math.cos(theta)*r,sy+Math.sin(theta)*r];
     });
   });
-  const edges=[],arcs=[],cells=[];
+  const edges=[],arcs=[],seams=[],kinks=[],cells=[];
   const at=p=>Math.hypot(p[0]-sx,p[1]-sy)/reach;
   function grow(a,b,from,to,radial){
     edges.push({a,b,from,to:Math.max(from+8,to),age:Math.min(at(a),at(b)),radial});
@@ -258,15 +258,29 @@ function impactWeb(w,h,sx,sy){
   for(let i=0;i<n;i++){
     const next=(i+1)%n;
     const chain=spoke[i],other=spoke[next];
-    arcs[i]=[origin];
+    arcs[i]=[origin];seams[i]=[];kinks[i]=[];
     const lag=i*.9;
     for(let j=1;j<radii.length;j++){
-      grow(chain[j-1],chain[j],j===1?0:time(chain[j-1])+lag,time(chain[j])+lag,true);
+      const before=chain[j-1],after=chain[j],dx=after[0]-before[0],dy=after[1]-before[1];
+      const bend=(rnd()-.5)*.105,along=.29+rnd()*.40;
+      const fork=[before[0]+dx*along-dy*bend,before[1]+dy*along+dx*bend];
+      kinks[i][j]=fork;
+      const depart=j===1?0:time(before)+lag,finish=time(after)+lag;
+      const middle=depart+(finish-depart)*along;
+      grow(before,fork,depart,middle,true);
+      grow(fork,after,middle,finish,true);
+      if(j===3&&i%3===1){
+        const split=[fork[0]+dx*.24-dy*.17,fork[1]+dy*.24+dx*.17];
+        const tip=[split[0]+dx*.08-dy*.06,split[1]+dy*.08+dx*.06];
+        grow(fork,split,middle+9,middle+41,false);
+        grow(split,tip,middle+41,middle+54,false);
+      }
       const A=chain[j],B=other[j],mx=(A[0]+B[0])*.5,my=(A[1]+B[1])*.5;
       const bow=.023+rnd()*.060;
       const C=[mx+(mx-sx)*bow,my+(my-sy)*bow];
       arcs[i][j]=C;
-      if(j<radii.length-1){
+      seams[i][j]=j===1||j===radii.length-1||rnd()<(j===2?.79:.67);
+      if(j<radii.length-1&&seams[i][j]){
         const begins=Math.min(time(A),time(B))+18+j*2;
         grow(A,C,begins,begins+22,false);
         grow(C,B,begins+22,begins+49,false);
@@ -292,15 +306,22 @@ function impactWeb(w,h,sx,sy){
   }
   for(let i=0;i<n;i++){
     const A=spoke[i],B=spoke[(i+1)%n];
-    for(let j=1;j<radii.length;j++){
-      const arc=arcs[i];
-      const poly=trim(j===1?[origin,A[1],arc[1],B[1]]:[A[j-1],A[j],arc[j],B[j],B[j-1],arc[j-1]]);
+    const next=(i+1)%n;
+    for(let j=1;j<radii.length;){
+      const begins=j-1;
+      while(!seams[i][j]&&j<radii.length-1)j++;
+      const ends=j++,arc=arcs[i],outline=[A[begins]];
+      for(let k=begins+1;k<=ends;k++)outline.push(kinks[i][k],A[k]);
+      outline.push(arc[ends],B[ends]);
+      for(let k=ends;k>begins;k--)outline.push(kinks[next][k],B[k-1]);
+      if(begins>0)outline.push(arc[begins]);
+      const poly=trim(outline);
       if(poly.length<3)continue;
       const x=poly.reduce((sum,p)=>sum+p[0],0)/poly.length,y=poly.reduce((sum,p)=>sum+p[1],0)/poly.length;
       const dist=Math.hypot(x-sx,y-sy)/diagonal;
       const salt=rnd();
       // The impact site chips first; larger pieces farther away hold briefly.
-      const leaves=162+265*at([x,y])+17*j+salt*47;
+      const leaves=138+242*at([x,y])+11*begins+salt*72;
       cells.push({poly,x,y,dist,salt,leaves});
     }
   }
@@ -376,8 +397,8 @@ function fracture(sx,sy){
     const dt=now-first;
     ctx.setTransform(xs,0,0,ys,0,0);
     ctx.clearRect(0,0,w,h);
-    if(dt>=1020||reduce.matches){fx.hidden=true;fx.dataset.phase='done';return;}
-    if(dt<156){
+    if(dt>=950||reduce.matches){fx.hidden=true;fx.dataset.phase='done';return;}
+    if(dt<141){
       fx.dataset.phase='cracking';
       ctx.drawImage(sc,0,0,w,h);
       cracks(dt);
@@ -387,12 +408,12 @@ function fracture(sx,sy){
     fx.dataset.phase='shedding';
     for(const o of pieces){
       if(o.bw<1||o.bh<1)continue;
-      const flight=limit((dt-o.leaves)/(415+o.salt*105),0,1);
+      const flight=limit((dt-o.leaves)/(410+o.salt*131),0,1);
       const shift=flight*(1.80-.80*flight);
       const sign=o.salt<.46?-1:1;
       const tilt=shift*(.70+o.salt*.69);
-      const spread=(.12+o.salt*.25)*shift;
-      const down=h*flight*flight*(.26+o.salt*.25);
+      const spread=(.085+o.salt*.19)*shift;
+      const down=h*flight*flight*(.34+o.salt*.36);
       const alpha=1-limit((flight-.26)/.74,0,1)**1.23;
       if(alpha<.008)continue;
       ctx.save();
@@ -400,19 +421,36 @@ function fracture(sx,sy){
       ctx.rotate(sign*(.09+o.salt*.36)*shift);
       ctx.transform(Math.cos(tilt),sign*shift*.18,sign*shift*.12,1-shift*(.12+o.salt*.10),0,0);
       ctx.translate(-o.x,-o.y);
-      ctx.globalAlpha=alpha;
+      // The image is intact until the piece detaches. Once airborne, it
+      // transmits the scene below; only a faint displaced reflection remains.
+      const lift=limit(flight/.21,0,1);
+      const loss=lift*lift*(3-2*lift);
       ctx.save();ctx.clip(o.p);
-      ctx.drawImage(sc,o.lx,o.ty,o.bw,o.bh,o.lx/xs,o.ty/ys,o.bw/xs,o.bh/ys);
-      ctx.restore();
+      ctx.globalAlpha=alpha*(1-.84*loss);
+      const drift=loss*(.8+o.salt*3.0);
+      ctx.drawImage(sc,o.lx,o.ty,o.bw,o.bh,o.lx/xs+sign*drift,o.ty/ys-drift*.65,o.bw/xs,o.bh/ys);
       if(flight>0){
-        const edge=Math.max(0,1-Math.abs(flight-(.16+o.salt*.34))/.16)**2;
-        if(edge>.02){
-          const glint=ctx.createLinearGradient(o.x-41,o.y-32,o.x+33,o.y+36);
-          glint.addColorStop(0,'rgba(198,241,229,'+edge*.18+')');
-          glint.addColorStop(.39,'rgba(255,246,222,'+edge*.52+')');
-          glint.addColorStop(1,'rgba(129,182,166,0)');
-          ctx.lineWidth=.60;ctx.strokeStyle=glint;ctx.stroke(o.p);
-        }
+        const fresnel=Math.pow(1-Math.abs(Math.cos(tilt)),2.5);
+        ctx.globalAlpha=alpha*loss*(.095+.25*fresnel);
+        const tint=ctx.createLinearGradient(o.x-38,o.y-38,o.x+60,o.y+26);
+        tint.addColorStop(0,'#d6e8dc');tint.addColorStop(.33,'#50827a');tint.addColorStop(1,'#14372f');
+        ctx.fillStyle=tint;ctx.fill(o.p);
+      }
+      ctx.restore();
+      if(flight>.019){
+        const catchAt=.15+o.salt*.52;
+        const glint=Math.max(0,1-Math.abs(flight-catchAt)/.095)**2;
+        const edgeAlpha=alpha*Math.min(lift*1.7,1);
+        ctx.save();ctx.translate(sign*(.62+lift*.56),.72+lift*.38);
+        ctx.globalAlpha=edgeAlpha*.36;
+        ctx.lineWidth=.73;ctx.strokeStyle='#143b36';ctx.stroke(o.p);
+        ctx.restore();
+        ctx.globalAlpha=edgeAlpha;
+        const edge=ctx.createLinearGradient(o.x-56,o.y-34,o.x+42,o.y+45);
+        edge.addColorStop(0,'rgba(191,224,218,.15)');
+        edge.addColorStop(.37,'rgba(244,241,217,'+(.28+glint*.60)+')');
+        edge.addColorStop(1,'rgba(107,181,168,.07)');
+        ctx.lineWidth=.72+glint*.62;ctx.strokeStyle=edge;ctx.stroke(o.p);
       }
       ctx.restore();
     }
