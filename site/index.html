@@ -152,7 +152,7 @@
 .veil > .veil-fallback::after{inset:0;pointer-events:none}
 .experience:not(.open) .world-foot{visibility:hidden}
 #motion-toggle[hidden],#motion-toggle svg[hidden]{display:none!important}
-.pane-wordmark{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);font-size:clamp(1.65rem,3.8vw,2.8rem);letter-spacing:.23em;font-weight:700;color:#d2c8ad;-webkit-text-stroke:.4px #29443c;pointer-events:none}
+.pane-wordmark{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);font:700 clamp(1.95rem,5.15vw,4.35rem)/1 Arial,sans-serif;letter-spacing:.15em;text-indent:.15em;white-space:nowrap;color:#e9dec3;-webkit-text-stroke:.7px #263a35;paint-order:stroke fill;pointer-events:none}
 .experience[data-optics="ready"] .pane-wordmark{visibility:hidden}
 .site-nav{margin-left:auto}
 .veil:focus-visible{outline:1px solid #daebddaa;outline-offset:-5px}
@@ -164,7 +164,14 @@
   <section id="world" class="world" aria-label="翡翠鎏金流体画" inert>
     <canvas class="veil-optics" id="optics" aria-hidden="true" hidden></canvas>
     <svg class="pane-vector" id="pane-vector" viewBox="0 0 420 88" aria-hidden="true" hidden>
-      <text x="210" y="46" dominant-baseline="central" text-anchor="middle" font-family="Arial, sans-serif" font-size="51" font-weight="700" letter-spacing="12" fill="#d2c8ad" stroke="#29443c" stroke-width="2.1" stroke-linejoin="round" paint-order="stroke fill">QKDAWN</text>
+      <defs>
+        <linearGradient id="pane-letter-enamel" x1="0" x2="0" y1="23" y2="68" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#fbf3dc"/>
+          <stop offset=".58" stop-color="#e9dec3"/>
+          <stop offset="1" stop-color="#cabc9b"/>
+        </linearGradient>
+      </defs>
+      <text x="214.5" y="46" dominant-baseline="central" text-anchor="middle" font-family="Arial, sans-serif" font-size="60" font-weight="700" letter-spacing="9" fill="url(#pane-letter-enamel)" stroke="#263a35" stroke-width="2.5" stroke-linejoin="round" paint-order="stroke fill">QKDAWN</text>
     </svg>
     <h1 id="world-title" class="sr-only" tabindex="-1">翡翠鎏金</h1>
     <footer class="world-foot">
@@ -222,7 +229,7 @@ function primeGlass(){
   const get=(name)=>{const m=styles.getPropertyValue(name).trim().match(/^url\(["']?(.*?)["']?\)$/);if(!m)return null;const im=new Image();im.decoding='async';im.src=m[1];return im;};
   if(shatterEnabled)paneGrain=get('--glass-grain');
   if(loadOptics)return;
-  loadOptics=import('/dawn/wired-glass.js?v=18').then(({mountWiredGlass})=>
+  loadOptics=import('/dawn/wired-glass.js?v=19').then(({mountWiredGlass})=>
     mountWiredGlass(canvas,paneVector,()=>[look,lookY,zoom],motion,()=>true)
   ).then(result=>{
     if(!result)return;

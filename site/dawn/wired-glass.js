@@ -160,9 +160,15 @@ export async function mountWiredGlass(canvas,mark,readLook,reduce,isClosed){
  gl.uniform1i(uniforms.emboss,1);
  const type=document.createElement('canvas');type.width=420;type.height=88;
  const brush=type.getContext('2d');
- brush.font='700 51px Arial, sans-serif';brush.textBaseline='middle';brush.fillStyle='#d2c8ad';brush.strokeStyle='#29443c';brush.lineWidth=2.1;brush.lineJoin='round';
- let pen=(type.width-brush.measureText('QKDAWN').width-60)*.5;
- for(const glyph of 'QKDAWN'){brush.strokeText(glyph,pen,46);brush.fillText(glyph,pen,46);pen+=brush.measureText(glyph).width+12;}
+ const ink=mark.querySelector('text');
+ const spacing=Number(ink.getAttribute('letter-spacing'));
+ const label=ink.textContent;
+ const enamel=brush.createLinearGradient(0,23,0,68);
+ for(const stop of mark.querySelectorAll('stop'))enamel.addColorStop(Number(stop.getAttribute('offset')),stop.getAttribute('stop-color'));
+ brush.font=ink.getAttribute('font-weight')+' '+ink.getAttribute('font-size')+'px '+ink.getAttribute('font-family');
+ brush.textBaseline='middle';brush.fillStyle=enamel;brush.strokeStyle=ink.getAttribute('stroke');brush.lineWidth=Number(ink.getAttribute('stroke-width'));brush.lineJoin='round';
+ let pen=(type.width-brush.measureText(label).width-spacing*(label.length-1))*.5;
+ for(const glyph of label){brush.strokeText(glyph,pen,46);brush.fillText(glyph,pen,46);pen+=brush.measureText(glyph).width+spacing;}
  gl.uniform2f(uniforms.texel,1/dims[0],1/dims[1]);
  const jadeSize=gl.getUniformLocation(jade,'atlas'),jadeTime=gl.getUniformLocation(jade,'clock'),jadeExtent=gl.getUniformLocation(jade,'extent');
  let front=0,start=0,end=0,extentOfField=0,readyPair=false;
@@ -200,7 +206,7 @@ export async function mountWiredGlass(canvas,mark,readLook,reduce,isClosed){
  let markMatrix=[1,0,0,1,0,0];
  function projectMark(w,h){
   const ar=w/h,span=.94*2.44;
-  const logoW=Math.min(365,Math.max(230,w*.293)),logoH=logoW*88/420;
+  const logoW=Math.min(490,Math.max(235,w*.36),w*.75),logoH=logoW*88/420;
   const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
   const unit=a=>{const n=Math.hypot(...a);return a.map(k=>k/n);};
