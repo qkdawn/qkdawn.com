@@ -229,7 +229,7 @@ function primeGlass(){
   const get=(name)=>{const m=styles.getPropertyValue(name).trim().match(/^url\(["']?(.*?)["']?\)$/);if(!m)return null;const im=new Image();im.decoding='async';im.src=m[1];return im;};
   if(shatterEnabled)paneGrain=get('--glass-grain');
   if(loadOptics)return;
-  loadOptics=import('/dawn/wired-glass.js?v=19').then(({mountWiredGlass})=>
+  loadOptics=import('/dawn/wired-glass.js?v=20').then(({mountWiredGlass})=>
     mountWiredGlass(canvas,paneVector,()=>[look,lookY,zoom],motion,()=>true)
   ).then(result=>{
     if(!result)return;

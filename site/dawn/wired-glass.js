@@ -206,7 +206,7 @@ export async function mountWiredGlass(canvas,mark,readLook,reduce,isClosed){
  let markMatrix=[1,0,0,1,0,0];
  function projectMark(w,h){
   const ar=w/h,span=.94*2.44;
-  const logoW=Math.min(490,Math.max(235,w*.36),w*.75),logoH=logoW*88/420;
+  const logoW=Math.min(490,Math.max(235,w*.36),w*.70-Math.max(0,h-w*1.9)*.34),logoH=logoW*88/420;
   const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
   const unit=a=>{const n=Math.hypot(...a);return a.map(k=>k/n);};
