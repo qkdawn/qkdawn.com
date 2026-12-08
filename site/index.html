@@ -152,7 +152,8 @@
 .veil > .veil-fallback::after{inset:0;pointer-events:none}
 .experience:not(.open) .world-foot{visibility:hidden}
 #motion-toggle[hidden],#motion-toggle svg[hidden]{display:none!important}
-.pane-wordmark{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);font:700 clamp(1.95rem,5.15vw,4.35rem)/1 Arial,sans-serif;letter-spacing:.15em;text-indent:.15em;white-space:nowrap;color:#e9dec3;-webkit-text-stroke:.7px #263a35;paint-order:stroke fill;pointer-events:none}
+.mark-defs{position:absolute;width:0;height:0;pointer-events:none}
+.pane-wordmark{position:absolute;left:50%;top:43%;width:min(690px,78vw,clamp(250px,51vw,690px));width:min(clamp(250px,51vw,690px),calc(62vw - max(0px,(100dvh - 190vw)*.31)));height:auto;transform:translate(-50%,-50%);pointer-events:none;overflow:visible}
 .experience[data-optics="ready"] .pane-wordmark{visibility:hidden}
 .site-nav{margin-left:auto}
 .veil:focus-visible{outline:1px solid #daebddaa;outline-offset:-5px}
@@ -161,18 +162,24 @@
 </head>
 <body>
 <main id="experience" class="experience" data-shatter="off">
+  <svg class="mark-defs" aria-hidden="true"><defs>
+    <linearGradient id="pane-letter-enamel" x1="0" x2="0" y1="17" y2="73" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff4da"/>
+      <stop offset=".46" stop-color="#f1e4c5"/>
+      <stop offset="1" stop-color="#ceba91"/>
+    </linearGradient>
+    <g id="qkdawn-glyphs" fill-rule="evenodd" fill="url(#pane-letter-enamel)" stroke="#172e2a" stroke-width="1.5" stroke-linejoin="round" paint-order="stroke fill">
+      <path d="M28 17H58L72 30V55L64 63L77 72H61L52 65H28L14 52V31ZM32 27L25 34V48L33 55H42L34 47H48L56 54L61 49V34L53 27Z"/>
+      <path d="M87 17H98V39L122 17H137L111 40L138 65H122L103 47L98 51V65H87Z"/>
+      <path d="M149 17H179L194 23L202 34V49L193 60L179 65H149ZM160 27V55H177L186 51L191 45V37L185 30L177 27Z"/>
+      <path d="M225 17H236L262 65H249L243 53H218L212 65H200ZM223 44H238L231 29Z"/>
+      <path d="M260 17H272L282 50L294 25H304L316 50L327 17H339L322 65H311L299 39L287 65H276Z"/>
+      <path d="M348 17H359L395 49V17H406V65H396L359 33V65H348Z"/>
+    </g>
+  </defs></svg>
   <section id="world" class="world" aria-label="翡翠鎏金流体画" inert>
     <canvas class="veil-optics" id="optics" aria-hidden="true" hidden></canvas>
-    <svg class="pane-vector" id="pane-vector" viewBox="0 0 420 88" aria-hidden="true" hidden>
-      <defs>
-        <linearGradient id="pane-letter-enamel" x1="0" x2="0" y1="23" y2="68" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stop-color="#fbf3dc"/>
-          <stop offset=".58" stop-color="#e9dec3"/>
-          <stop offset="1" stop-color="#cabc9b"/>
-        </linearGradient>
-      </defs>
-      <text x="214.5" y="46" dominant-baseline="central" text-anchor="middle" font-family="Arial, sans-serif" font-size="60" font-weight="700" letter-spacing="9" fill="url(#pane-letter-enamel)" stroke="#263a35" stroke-width="2.5" stroke-linejoin="round" paint-order="stroke fill">QKDAWN</text>
-    </svg>
+    <svg class="pane-vector" id="pane-vector" viewBox="0 0 420 88" aria-hidden="true" hidden><use href="#qkdawn-glyphs"/></svg>
     <h1 id="world-title" class="sr-only" tabindex="-1">翡翠鎏金</h1>
     <footer class="world-foot">
 
@@ -185,7 +192,7 @@
   </section>
   <section id="veil" class="veil" tabindex="0" aria-label="夹丝玻璃。移动或拖动观察，滚轮、双指或加减键改变远近">
     <div class="veil-fallback" aria-hidden="true"></div><div class="veil-shade" aria-hidden="true"></div>
-    <span class="pane-wordmark" aria-hidden="true">QKDAWN</span>
+    <svg class="pane-wordmark" viewBox="0 0 420 88" aria-hidden="true"><use href="#qkdawn-glyphs"/></svg>
     <noscript><a class="nojs-room" href="/room">琴房</a></noscript>
   </section>
   <header class="mast">
@@ -229,7 +236,7 @@ function primeGlass(){
   const get=(name)=>{const m=styles.getPropertyValue(name).trim().match(/^url\(["']?(.*?)["']?\)$/);if(!m)return null;const im=new Image();im.decoding='async';im.src=m[1];return im;};
   if(shatterEnabled)paneGrain=get('--glass-grain');
   if(loadOptics)return;
-  loadOptics=import('/dawn/wired-glass.js?v=20').then(({mountWiredGlass})=>
+  loadOptics=import('/dawn/wired-glass.js?v=21').then(({mountWiredGlass})=>
     mountWiredGlass(canvas,paneVector,()=>[look,lookY,zoom],motion,()=>true)
   ).then(result=>{
     if(!result)return;
